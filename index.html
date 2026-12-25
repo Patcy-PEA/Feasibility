@@ -10,7 +10,7 @@
 :root{color-scheme:only light;
 --bg:#fffdf7;--soft:#fbf6e9;--ink:#17211b;--mute:#56625b;--line:#e8e2d2;--rule:#b9c3bd;--t1:28px;--t2:19px;--t3:16px;
 --go:#007a3d;--go-ink:#ffffff;--go-soft:#e3f5ea;--track:#00a84d;
---low:#b33c00;--low-soft:#fde6da;--track-low:#ef6c1f;
+--low:#b33c00;--neg:#c62121;--low-soft:#fde6da;--track-low:#ef6c1f;
 --sky:var(--bg);--soil:var(--bg);--sign:#ffe28a;--sign-ink:#17211b;
 --r-field:8px;--r-sheet:10px;--r-pill:999px;
 --font:Anuphan,"Noto Sans Thai",sans-serif}
@@ -292,6 +292,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 #impact{overflow:visible!important}
 .src-open{justify-self:start;width:fit-content;min-height:32px;padding:4px 0;border:0;background:none;color:var(--go);font-size:var(--t3);font-weight:500;text-decoration:underline;text-underline-offset:3px}.src-open:hover{text-decoration-thickness:2px}
 .cell{grid-row:span 5}.cell>.refs{grid-row:4}.cell>details{grid-row:5}.ref-doc{display:block;font-size:var(--t3);color:var(--ink)}.src p{margin:4px 0 0;font-size:var(--t3);color:var(--mute);line-height:1.5}
+#table td.neg{color:var(--neg)}
 #table .name small{display:block;font-size:var(--t3);font-weight:400;color:var(--mute);white-space:normal}#tray .src-open{display:block}.src-open.none{color:var(--mute);font-weight:400;text-decoration:none}.src-open.none:hover{text-decoration:underline}
 #dSrc{max-height:calc(100dvh - 32px);overflow:auto}#dSrc h3{margin:24px 0 4px;font-size:var(--t2);font-weight:600}#dSrc label{margin-top:12px}.src-row{display:flex;gap:16px;align-items:start;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}.src-row>.src{min-width:0;overflow-wrap:anywhere}.src-row button{flex:none;min-height:44px}#srcSay{min-height:1.5em;margin:10px 0;color:var(--mute);font-size:var(--t3)}
 #compare>h3{margin:40px 0 0;font-size:var(--t2);font-weight:600}#leftOut{margin-top:20px}
@@ -489,13 +490,13 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 <dialog id="dIn" aria-labelledby="inTitle"><h2 id="inTitle"></h2><p id="inText" style="white-space:pre-line"></p><div class="row" style="margin-top:18px"><button class="main" data-close>ปิด</button></div></dialog>
 <dialog id="dDel"><h2 id="delTitle"></h2><p id="delText"></p><div class="row" style="margin-top:18px"><button class="main" id="delYes"></button><button data-close>ยกเลิก</button></div></dialog>
 
-<script src="public.js?v=20261225c"></script>
-<script src="engine.js?v=20261225c"></script>
-<script src="sample.js?v=20261225c"></script>
-<script src="sensitivity.js?v=20261225c"></script>
-<script src="sens.js?v=20261225c"></script>
-<script src="export.js?v=20261225c"></script>
-<script src="backup.js?v=20261225c"></script>
-<script src="app.js?v=20261225c"></script>
+<script src="public.js?v=20261225d"></script>
+<script src="engine.js?v=20261225d"></script>
+<script src="sample.js?v=20261225d"></script>
+<script src="sensitivity.js?v=20261225d"></script>
+<script src="sens.js?v=20261225d"></script>
+<script src="export.js?v=20261225d"></script>
+<script src="backup.js?v=20261225d"></script>
+<script src="app.js?v=20261225d"></script>
 </body>
 </html>

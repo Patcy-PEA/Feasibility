@@ -433,7 +433,7 @@
     if (!r.ok) { $('table').replaceChildren(); return; }
     const head = el('tr', {}, el('th', { className: 'name', textContent: 'ปีที่' }), ...r.years.map((t) => el('th', { textContent: t })));
     $('table').replaceChildren(el('thead', {}, head), el('tbody', {}, ...tableRows(r).map(([name, values, sum, factor]) =>
-      el('tr', { className: sum ? 'sum' : '' }, el('th', { className: 'name', scope: 'row' }, name, ROW_HELP[name] ? el('small', { textContent: ROW_HELP[name] }) : ''), ...values.map((x) => el('td', { textContent: factor ? x.toFixed(4) : Math.abs(x) < 0.5 * unit.div / 10 ** unit.d ? '–' : money(x) }))))));
+      el('tr', { className: sum ? 'sum' : '' }, el('th', { className: 'name', scope: 'row' }, name, ROW_HELP[name] ? el('small', { textContent: ROW_HELP[name] }) : ''), ...values.map((x) => { const none = !factor && Math.abs(x) < 0.5 * unit.div / 10 ** unit.d; return el('td', { className: x < 0 && !none ? 'neg' : '', textContent: factor ? x.toFixed(4) : none ? '–' : money(x) }); })))));
   }
 
   // ---------- overview ----------
