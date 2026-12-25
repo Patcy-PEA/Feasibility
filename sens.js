@@ -367,7 +367,7 @@
         const tried = rows.flatMap((r) => r.cells).filter((c) => c.pct);
         $('scale').textContent = (/^e/.test(s.metric) ? 'สีเขียวคือ ENPV ไม่ติดลบ สีส้มคือ ENPV ติดลบ' : 'สีเขียวคือ NPV ไม่ติดลบ สีส้มคือ NPV ติดลบ') + ' คุ้มค่า ' + tried.filter((c) => c.result && worth(c.result) >= 0).length + ' จาก ' + tried.length + ' กรณีที่เปลี่ยนในตารางนี้';
         const raw = (r) => (r ? T.raw(r) : ''), title = s.metric === 'npv' ? 'NPV (บาท)' : /^enpv/.test(s.metric) ? T.name().replace(/\([^)]*\)$/, '(บาท)') : T.name();
-        copy.one = () => [[title, ...ladder.map((p) => p + '%')], ...rows.map((r) => [known(r.key).name, ...r.cells.map((c) => raw(c.result))]), ['เปิดล่าช้า ' + s.late + ' ปี', raw(late)]];
+        copy.one = () => [[title, ...ladder.map((p) => p + '%')], ...rows.map((r) => [known(r.key).name, ...r.cells.map((c) => raw(c.result))]), ['เปิดล่าช้า ' + s.late + ' ปี', ...ladder.map((p) => (p ? '' : raw(late)))]]   // everything else as planned, so it belongs under 0%;
         copy.two = () => [[title + ' ' + known(a).name + ' / ' + known(b).name, ...ladder.map((p) => p + '%')], ...grid.map((r) => [r.pct + '%', ...r.cells.map((c) => raw(c.result))])];
       }
       if (sizeOk) drawRank(live.filter((k) => !/^econ:/.test(k) && !(/^line:/.test(k) && host.project().vars.length)), s.size);

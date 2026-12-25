@@ -1021,7 +1021,7 @@
       let data;
       try {
         await new Promise((r) => setTimeout(r, 350));   // the sensitivity tables follow an edit by 0.2 s
-        data = await makers[kind]({ project: clone(cur), ...(cash ? { only: 'cash' } : {}), result, tables: sens.tables(), unit, date: new Date() });
+        data = await makers[kind]({ project: clone(cur), ...(cash ? { only: 'cash' } : {}), result, tables: sens.tables(), eco, unit, date: new Date() });
       } catch (e) { console.error(e); say('สร้างไฟล์ ' + name + ' ไม่สำเร็จ ลองอีกครั้งได้'); }
       if (data) {
         const file = (cur.name || 'feasibility').replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60) || 'feasibility';

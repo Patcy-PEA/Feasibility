@@ -2,7 +2,7 @@
  * Excel and PDF files of one project. No page code: app.js passes the project, its
  * result from engine.js and the sensitivity tables, and saves the file this returns.
  *
- *   input = { project, result, tables, unit, date }
+ *   input = { project, result, tables, unit, date, eco }; eco: the reader is looking at the economic case, so the PDF opens with it
  *   FeasExport.workbook(ExcelJS, input)  -> Promise of the .xlsx contents
  *   FeasExport.document(input)           -> pdfmake document definition
  *
@@ -355,7 +355,7 @@
   const num = (t, more) => Object.assign({ text: t, alignment: 'right', noWrap: true }, more);
 
   // only: 'cash' gives the cash flow pages alone, one topic to a page; otherwise the whole report.
-  function document({ project, result: r, tables, unit, date, only }) {
+  function document({ project, result: r, tables, unit, date, only, eco: social }) {
     const money = (x) => fmt(x / unit.div, unit.d);
     const pct = (x) => fmt(x * 100, 2) + '%';
     const span = (x) => (x == null ? 'ไม่คืนทุน' : fmt(x, 1) + ' ปี');
@@ -372,20 +372,36 @@
     const found = economics(project, r), eco = found && !found.errors ? found : null;
     const box = (cells, fill) => ({ table: { widths: cells.map(() => '*'), body: [cells.map((c, i) => (i ? c : Object.assign(c, { fillColor: fill })))] }, layout: { hLineColor: () => '#d9dfda', vLineColor: () => '#d9dfda', hLineWidth: () => 0.7, vLineWidth: () => 0.7 }, margin: [0, 4, 0, 8] });
     const alone = only === 'cash';
+    const add = (list) => list.reduce((out, x) => out.concat((out.length ? out[out.length - 1] : 0) + x), []);
+    let series = null, front = {
+      title: 'ทางการเงิน', verdict: verdict(r), fill: '#dceff7', N: 'NPV', npv: r.npv, R: 'FIRR', irr: r, payback: r.payback, later: r.discountedPayback, bcr: r.bcr, rate: r.discountRate, chart: r, color: '#1f6f9c',
+      other: eco && 'ผลทางเศรษฐศาสตร์: ENPV ' + money(eco.plain.npv) + ' EIRR ' + (eco.plain.irr == null ? irrText(eco.plain) : pct(eco.plain.irr)) + ' ที่อัตราคิดลด ' + pct(eco.rate),
+    };
+    if (eco) {
+      const flows = eco.plain.flows, off = (v) => v.map((x, t) => x / (1 + eco.rate) ** t), sum = (v) => v.reduce((s, x) => s + x, 0);
+      series = { years: r.years, cumulative: add(flows), cumulativePv: add(off(flows)) };
+      const cost = sum(off(r.years.map((t) => r.capex[t] + r.opex[t]))), good = eco.plain.npv >= 0;
+      if (social) front = {
+        title: 'ทางเศรษฐศาสตร์', verdict: (good ? 'คุ้มค่าทางเศรษฐศาสตร์ เพราะ ENPV ไม่ติดลบ' : 'ไม่คุ้มค่าทางเศรษฐศาสตร์ เพราะ ENPV ติดลบ') + ' ตามสมมติฐานชุดนี้', fill: '#dff0e2',
+        N: 'ENPV', npv: eco.plain.npv, R: 'EIRR', irr: eco.plain, payback: E.payback(flows), later: E.payback(off(flows)), bcr: cost > 0 ? sum(off(eco.total)) / cost : null, rate: eco.rate, chart: series, color: '#007a3d',
+        other: 'ผลทางการเงิน: NPV ' + money(r.npv) + ' FIRR ' + (r.irr == null ? irrText(r) : pct(r.irr)) + ' ที่อัตราคิดลด ' + pct(r.discountRate),
+      };
+    }
     const content = alone ? [] : [
-      { text: wrap('รายงานความเป็นไปได้ทางการเงิน'), fontSize: 11, color: '#56625b' },
+      { text: wrap('รายงานความเป็นไปได้' + front.title), fontSize: 11, color: '#56625b' },
       { text: wrap(project.name || 'โครงการ'), fontSize: 22, bold: true, margin: [0, 0, 0, 2] },
       p('จัดทำเมื่อ ' + dateText(date) + ' หน่วยเงิน: ' + unit.name + ' ผลลัพธ์เป็นค่าก่อนภาษีและดอกเบี้ย', { color: '#56625b', margin: [0, 0, 0, 10] }),
       h('บทสรุปผู้บริหาร'),
-      p(verdict(r), { bold: true }),
-      box([key('NPV', money(r.npv)), key('IRR', r.irr == null ? wrap(irrText(r)) : pct(r.irr)),
-        key('ระยะเวลาคืนทุน', wrap(span(r.payback))), key('คืนทุนแบบคิดลด', wrap(span(r.discountedPayback))), key('BCR', r.bcr == null ? '–' : fmt(r.bcr, 2))], '#dceff7'),
+      p(front.verdict, { bold: true }),
+      box([key(front.N, money(front.npv)), key(front.R, front.irr.irr == null ? wrap(irrText(front.irr)) : pct(front.irr.irr)),
+        key('ระยะเวลาคืนทุน', wrap(span(front.payback))), key('คืนทุนแบบคิดลด', wrap(span(front.later))), key('BCR', front.bcr == null ? '–' : fmt(front.bcr, 2))], front.fill),
+      ...(front.other ? [p(front.other)] : []),
       ...r.warnings.concat(found && found.errors ? NOECO : []).map((w) => p('ข้อสังเกต: ' + w)),
-      p('อายุโครงการ ' + (r.years.length - 1) + ' ปี อัตราคิดลด ' + pct(r.discountRate) + ' เงินลงทุนรวม ' + money(r.capexTotal) + ' ' + unit.name),
+      p('อายุโครงการ ' + (r.years.length - 1) + ' ปี อัตราคิดลด ' + pct(front.rate) + ' เงินลงทุนรวม ' + money(r.capexTotal) + ' ' + unit.name),
       { unbreakable: true, stack: [
         h('กระแสเงินสดสะสม'),
-        { text: [{ text: '— ', color: '#007a3d', bold: true }, wrap('กระแสเงินสดสะสม     '), { text: '— ', color: '#7a857e', bold: true }, wrap('สะสมหลังคิดลด (ค่าปีสุดท้ายคือ NPV)')], fontSize: 9 },
-        { svg: chart(r, unit), width: 515, margin: [0, 4, 0, 2] },
+        { text: [{ text: '— ', color: front.color, bold: true }, wrap('กระแสเงินสดสะสม     '), { text: '— ', color: '#7a857e', bold: true }, wrap('สะสมหลังคิดลด (ค่าปีสุดท้ายคือ ' + front.N + ')')], fontSize: 9 },
+        { svg: chart(front.chart, unit, 515, 190, front.color), width: 515, margin: [0, 4, 0, 2] },
         { text: wrap('แกนนอนคือปีที่ หน่วย: ' + unit.name), fontSize: 8.5, color: '#56625b' },
       ] },
     ];
@@ -442,8 +458,7 @@
     const irrOf = (v) => (v.irr == null ? wrap(irrText(v)) : pct(v.irr));
     pages('กระแสเงินสดรายปีทางการเงิน', 'อัตราคิดลด ' + pct(r.discountRate), [key('NPV (' + unit.name + ')', money(r.npv)), key('FIRR', irrOf(r)), key('ระยะเวลาคืนทุน', wrap(span(r.payback))), key('คืนทุนแบบคิดลด', wrap(span(r.discountedPayback))), key('BCR', r.bcr == null ? '–' : fmt(r.bcr, 2))], '#dceff7', r, '#1f6f9c', rows);
     if (eco) {
-      const add = (list) => list.reduce((out, x) => out.concat((out.length ? out[out.length - 1] : 0) + x), []);
-      const flows = eco.plain.flows, series = { years: r.years, cumulative: add(flows), cumulativePv: add(flows.map((x, t) => x / (1 + eco.rate) ** t)) };
+      const flows = eco.plain.flows;
       pages('กระแสเงินสดรายปีทางเศรษฐศาสตร์', 'อัตราคิดลด ' + pct(eco.rate), [key('ENPV (' + unit.name + ')', money(eco.plain.npv)), key('EIRR', irrOf(eco.plain)), key('ENPV ต้นทุน × ' + plain(eco.scf) + ' (เปรียบเทียบ)', money(eco.adjusted.npv)), key('EIRR ต้นทุน × ' + plain(eco.scf) + ' (เปรียบเทียบ)', irrOf(eco.adjusted))], '#dff0e2', series, '#007a3d', [
         ['รายได้', r.revenue], ...eco.lines.map((l) => [l.line.name || '', l.values]), ['รวมผลประโยชน์', eco.total, 1],
         ['เงินลงทุนและค่าใช้จ่าย', r.years.map((t) => 0 - r.opex[t] - r.capex[t])],
