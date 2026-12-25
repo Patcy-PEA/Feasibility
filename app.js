@@ -105,9 +105,16 @@
     power_base: ['https://www.erc.or.th/web-upload/200xf869baf82be74c18cc110e974eea8d5c/202305/m_publichearing/8776/494/file_download/d6f777383e001f3759fcd98d462dfb47.pdf', 'อัตราค่าไฟสถานีชาร์จ กกพ. (2566)', ''],
     peak_price: ['https://www.pea.co.th/en/knowledge/ev-charging', 'อัตราค่าชาร์จ PEA VOLTA', ''],
     offpeak_price: ['https://www.pea.co.th/en/knowledge/ev-charging', 'อัตราค่าชาร์จ PEA VOLTA', ''],
+    'econ.rate': ['https://www.nesdc.go.th/download/%E0%B8%84%E0%B8%B9%E0%B9%88%E0%B8%A1%E0%B8%B7%E0%B8%AD%E0%B9%81%E0%B8%99%E0%B8%A7%E0%B8%97%E0%B8%B2%E0%B8%87%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%AB%E0%B8%A5%E0%B8%B1%E0%B8%81%E0%B9%80%E0%B8%81%E0%B8%93/', 'คู่มือ สศช. 2567 หน้า 3-11', ''],
+    'econ.scf': ['https://www.nesdc.go.th/download/%E0%B8%84%E0%B8%B9%E0%B9%88%E0%B8%A1%E0%B8%B7%E0%B8%AD%E0%B9%81%E0%B8%99%E0%B8%A7%E0%B8%97%E0%B8%B2%E0%B8%87%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%AB%E0%B8%A5%E0%B8%B1%E0%B8%81%E0%B9%80%E0%B8%81%E0%B8%93/', 'คู่มือ สศช. 2567 หน้า 3-10', ''],
     externality: ['https://opendata.tgo.or.th/en/dataset/carboncredit', 'สถิติราคาคาร์บอนเครดิต อบก.', ''],
   };
   const refLink = (k) => el('a', { className: 'ref', href: REFS[k][0], target: '_blank', rel: 'noopener', textContent: REFS[k][1] });
+  // Time-of-use hours as announced by the ERC (erc.or.th/th/tariff/1288); the calendar lists each year's Off-Peak days.
+  const touNote = () => ['ราคาที่เก็บจากลูกค้าต่อหน่วย แบ่งตามช่วงเวลา',
+    el('p', {}, el('b', { textContent: 'Peak' }), ' ช่วงที่คนใช้ไฟมาก จันทร์ถึงศุกร์ 09.00–22.00 น.'),
+    el('p', {}, el('b', { textContent: 'Off-Peak' }), ' ช่วงที่คนใช้ไฟน้อย จันทร์ถึงศุกร์ 22.00–09.00 น. และทั้งวันในวันเสาร์ วันอาทิตย์ และวันหยุดราชการ (ไม่รวมวันหยุดชดเชยและวันพืชมงคล)'),
+    el('a', { className: 'ref', href: 'https://www.pea.co.th/announcements/off-peak-calendar', target: '_blank', rel: 'noopener', textContent: 'ปฏิทินวัน Off-Peak กฟภ.' })];
   // Sources the reader attached to an assumption are kept on it as { url, name, note }, so they are saved, copied and undone with the project.
   const webUrl = (s) => { const t = /^(www\.|[\w-]+(\.[\w-]+)+\/)/i.test(s) ? 'https://' + s : s; try { const u = new URL(t); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (e) { return ''; } };
   function sourceLine(s) {
@@ -120,22 +127,37 @@
     return [...own.map(sourceLine), ...vars.filter((v) => REFS[v.key] && !seen.has(REFS[v.key][0]) && seen.add(REFS[v.key][0])).map((v) => refLink(v.key))];
   }
   function sourceButton(v) {
-    const n = (v.refs || []).length, b = el('button', { type: 'button', className: 'src-open' + (n || REFS[v.key] ? '' : ' none'), textContent: n ? 'แหล่งอ้างอิง (' + n + ')' : REFS[v.key] ? 'ดูแหล่งอ้างอิง' : 'แนบแหล่งอ้างอิง' });
+    const n = (v.refs || []).length, b = el('button', { type: 'button', className: 'src-open' + (n || REFS[v.key] ? '' : ' none'), textContent: n ? 'แหล่งอ้างอิง (' + n + ')' : ECON[v.id] ? 'เปลี่ยนหรือเพิ่มแหล่งอ้างอิง' : REFS[v.key] ? 'ดูแหล่งอ้างอิง' : 'แนบแหล่งอ้างอิง' });
     b.dataset.src = v.id; b.setAttribute('aria-label', b.textContent + ' ของ ' + v.label);
     b.onclick = () => openSources(v.id);
     return b;
   }
-  let srcId = null;
+  // The two economic criteria are not in cur.vars; their sources live in cur.econRefs.
+  const ECON = { 'econ.rate': ['อัตราคิดลดทางสังคม', '%'], 'econ.scf': ['ตัวปรับค่าต้นทุน (SCF)', 'เท่า'] };
+  const econItem = (id) => ({ id, key: id, label: ECON[id][0], unit: ECON[id][1], value: econ(id.slice(5)), refs: (cur.econRefs || {})[id] });
+  const sourced = (id) => (ECON[id] ? econItem(id) : cur.vars.find((x) => x.id === id));
+  function setRefs(id, list) {
+    const at = ECON[id] ? (cur.econRefs = cur.econRefs || {}) : sourced(id), key = ECON[id] ? id : 'refs';
+    if (list.length) at[key] = list; else delete at[key];
+  }
+  let srcId = null, editing = null;
+  function editSource(s) {
+    editing = s;
+    $('srcText').value = s ? s.url || s.name : ''; $('srcNote').value = s ? s.note || '' : '';
+    $('srcMode').textContent = s ? 'แก้ไข ' + s.name : 'แนบแหล่งของตัวเอง'; $('srcGo').textContent = s ? 'บันทึก' : 'แนบ';
+    if (s) $('srcText').focus();
+  }
   function drawSources() {
-    const v = cur.vars.find((x) => x.id === srcId), own = v.refs || [], ready = REFS[v.key];
-    const keep = (list, text) => { if (list.length) v.refs = list; else delete v.refs; commit(); drawInputs(); refresh(); drawSources(); $('srcSay').textContent = text; };
+    const v = sourced(srcId), own = v.refs || [], ready = REFS[v.key];
+    const keep = (list, text) => { setRefs(srcId, list); editSource(null); commit(); drawInputs(); refresh(); drawSources(); $('srcSay').textContent = text; };
     const add = (s) => keep([...own, s], 'แนบแล้ว');
     $('srcTitle').textContent = 'แหล่งอ้างอิงของ ' + v.label;
     $('srcNow').textContent = 'ในแผนใช้ ' + v.value + ' ' + (v.pct ? '%' : v.unit || '');
     $('srcOwn').replaceChildren(...(own.length ? [el('h3', { textContent: 'แนบไว้แล้ว' }), ...own.map((s) => {
       const b = el('button', { type: 'button', className: 'quiet', textContent: 'เอาออก' }); b.setAttribute('aria-label', 'เอา ' + s.name + ' ออก');
       b.onclick = () => keep(own.filter((x) => x !== s), 'เอาออกแล้ว');
-      return el('div', { className: 'src-row' }, noted(s), b);
+      const edit = el('button', { type: 'button', className: 'quiet', textContent: 'แก้ไข', onclick: () => { $('srcSay').textContent = ''; editSource(s); } }); edit.setAttribute('aria-label', 'แก้ไข ' + s.name);
+      return el('div', { className: 'src-row' }, noted(s), el('div', { className: 'src-do' }, edit, b));
     })] : []));
     const free = ready && !own.some((s) => s.url === ready[0]);
     $('srcReady').replaceChildren(...(free ? [el('h3', { textContent: 'แหล่งที่ใช้อ้างอิงได้' }), el('div', { className: 'src-row' }, noted({ url: ready[0], name: ready[1], note: ready[2] }),
@@ -144,12 +166,13 @@
       e.preventDefault();
       const text = $('srcText').value.trim(), url = webUrl(text);
       if (!text) { $('srcSay').textContent = 'ใส่ลิงก์หรือชื่อเอกสารก่อน'; $('srcText').focus(); return; }
-      const note = $('srcNote').value.trim(); $('srcText').value = $('srcNote').value = '';
-      add({ url, name: url ? url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 60) : text, note });
+      const note = $('srcNote').value.trim(), was = editing;
+      const next = { url, name: was && url && was.url === url ? was.name : url ? url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 60) : text, note };
+      if (was) keep(own.map((x) => (x === was ? next : x)), 'แก้ไขแล้ว'); else add(next);
     };
   }
   function openSources(id) {
-    srcId = id; $('srcText').value = $('srcNote').value = $('srcSay').textContent = '';
+    srcId = id; $('srcSay').textContent = ''; editSource(null);
     drawSources(); $('dSrc').showModal();
   }
   $('dSrc').addEventListener('close', () => { const b = [...document.querySelectorAll('[data-src]')].find((x) => x.dataset.src === srcId && x.offsetParent); if (b) b.focus(); });
@@ -178,6 +201,7 @@
     $('f-notes').value = cur.notes || '';
     $('f-econ.rate').value = econ('rate');
     $('f-econ.scf').value = econ('scf');
+    ['rate', 'scf'].forEach((k) => { const v = econItem('econ.' + k); $('src-' + k).replaceChildren(...(v.refs ? v.refs.map(noted) : [refLink(v.key)]), sourceButton(v)); });
     $('vars').replaceChildren(...varSets().map(([title, list]) => el('div', { className: 'set-of' }, el('h3', { textContent: title }), el('div', { className: 'cells' }, ...list.map(varCell)))));
     ['capex', 'revenue', 'opex', 'benefits'].forEach((g) => $(g).replaceChildren(...(cur[g] || []).map((item) => lineItem(g, item))));
   }
@@ -569,7 +593,7 @@
     const about = {
       [byKey('UR')]: ['สัดส่วนเวลาที่เครื่องชาร์จถูกใช้งานจริงใน 24 ชั่วโมง', 'ข้อมูลใช้งานจริงของแต่ละสถานี'],
       'group:cost': ['ค่าไฟที่ซื้อมาเพื่อขายต่อ ส่วน Ft คือค่าไฟที่ปรับขึ้นลงตามประกาศแต่ละงวด', 'อัตราค่าไฟที่จ่ายจริง และประกาศค่า Ft งวดล่าสุด'],
-      'group:price': ['ราคาที่เก็บจากลูกค้าต่อหน่วย', 'ราคาที่อนุมัติแล้ว เทียบกับราคาของคู่แข่ง'],
+      'group:price': [byKey('peak_price') && byKey('offpeak_price') ? touNote() : 'ราคาที่เก็บจากลูกค้าต่อหน่วย', 'ราคาที่อนุมัติแล้ว เทียบกับราคาของคู่แข่ง'],
       'scale:capex': ['เงินที่ต้องจ่ายเพื่อสร้างและติดตั้งโครงการ', 'ใบเสนอราคาหรือราคากลาง ที่ครอบคลุมงานครบทุกส่วน'],
       ...Object.fromEntries(gains.map((g) => [g, ['ประโยชน์ที่สังคมได้รับ ไม่ใช่เงินเข้าโครงการ ใช้คิดเฉพาะ EIRR และ ENPV', 'ที่มาและวิธีคำนวณของตัวเลขนี้']])),
     };
@@ -1008,6 +1032,52 @@
     };
   });
 
+  // ---------- backup and restore ----------
+  const cleanName = (s) => s.replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60) || 'feasibility';
+  async function backup(list, name) {
+    const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
+    try { await downloads.save({ filename: cleanName(name) + ' ' + day + '.json', data: FeasBackup.write(list, d) }); say('สำรอง ' + list.length + ' โครงการแล้ว'); }
+    catch (e) { say('บันทึกไฟล์สำรองไม่สำเร็จ ลองอีกครั้งได้'); }
+  }
+  $('backOne').onclick = () => backup([clone(cur)], 'สำรอง ' + cur.name);
+  $('backAll').onclick = () => {
+    const all = Object.assign({}, projects, { [curId]: cur });
+    const ids = Object.keys(all).filter((id) => !SAMPLES[id] || stable(all[id]) !== stable(original(id)));
+    backup(clone(ids.length ? ids.map((id) => all[id]) : [cur]), 'สำรอง Feasibility ทุกโครงการ');
+  };
+  const told = (title, text) => { $('inTitle').textContent = title; $('inText').textContent = text; $('dIn').showModal(); };
+  $('restore').onclick = () => { $('restoreFile').value = ''; $('restoreFile').click(); };
+  $('restoreFile').onchange = async () => {
+    const file = $('restoreFile').files[0];
+    if (!file) return;
+    let list;
+    try {
+      if (file.size > FeasBackup.MAX_BYTES) throw new Error('ไฟล์ใหญ่เกิน 5 MB');
+      list = FeasBackup.read(await file.text());
+    } catch (e) { told('นำเข้าไม่ได้', e.message); return; }
+    commit(); flush();
+    // Always added beside what is here, never over it. A project that is already here is left alone.
+    const here = Object.assign({}, projects, { [curId]: cur }), from = curId, added = [], names = [];
+    const key = (p) => { try { return stable(FeasBackup.clean(clone(p))); } catch (e) { return ''; } };   // compare in the form a file has
+    const known = new Set([...Object.values(SAMPLES), ...Object.values(here)].map(key)), used = new Set([...Object.values(SAMPLES), ...Object.values(here)].map((p) => p.name));
+    let same = 0, failed = 0;
+    list.forEach((p) => {
+      if (known.has(key(p))) { same++; return; }
+      known.add(key(p));
+      const base = p.name;
+      for (let n = 1; used.has(p.name); n++) p.name = base.slice(0, 100) + ' (นำเข้า' + (n > 1 ? ' ' + n : '') + ')';
+      const id = newId();
+      projects[id] = p;
+      try { open(id); } catch (e) { console.error(e); delete projects[id]; failed++; return; }   // never save what this page cannot show
+      used.add(p.name); added.push(id); names.push(p.name);
+    });
+    open(added[0] || from);
+    added.forEach((id) => { dirty[id] = clone(projects[id]); });
+    if (added.length) { say('กำลังบันทึก…'); flush(); location.hash = 'summary'; }
+    told(added.length ? 'นำเข้าแล้ว ' + added.length + ' โครงการ' : 'ไม่มีโครงการใหม่ให้นำเข้า',
+      [...names.slice(0, 10).map((n) => '• ' + n), names.length > 10 ? 'และอีก ' + (names.length - 10) + ' โครงการ' : '', same ? 'ข้าม ' + same + ' โครงการ เพราะมีข้อมูลเหมือนกันอยู่แล้ว' : '', failed ? 'เปิดไม่ได้ ' + failed + ' โครงการ จึงไม่ได้นำเข้า' : ''].filter(Boolean).join('\n'));
+  };
+
   // ---------- saving ----------
   // store: { put(id, project|null) } in the artifact database, or this browser when there is none.
   let store = null, savedNote = '', timer = 0;
@@ -1073,7 +1143,7 @@
   async function connect() {
     const LOCAL_NOTE = 'บันทึกเฉพาะในเบราว์เซอร์นี้';
     if (!window.claude || !claude.use) { useLocal(LOCAL_NOTE); return; }
-    claude.use('downloads').then((d) => { downloads = d; ['csv', 'xlsx', 'pdf', 'cashPdf'].forEach((k) => { $(k).hidden = !d; }); }).catch(() => {});
+    claude.use('downloads').then((d) => { downloads = d; ['csv', 'xlsx', 'pdf', 'cashPdf', 'backOne', 'backAll'].forEach((k) => { $(k).hidden = !d; }); }).catch(() => {});
     const slow = setTimeout(() => { if (!ready) say('ยังเปิดข้อมูลที่บันทึกไว้ไม่ได้ กำลังลองต่อ', 'ทำงานในเบราว์เซอร์นี้ก่อน', () => { if (!ready) useLocal(LOCAL_NOTE); }); }, 10000);
     try {
       const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);

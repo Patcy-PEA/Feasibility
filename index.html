@@ -222,7 +222,7 @@ body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.
 #remarks{padding:32px 0 60px;gap:32px}#remarks>div{padding:26px 32px 28px}#remarks ul{gap:18px 48px;margin-top:4px}#remarks li b{margin-bottom:4px}
 #summary .stop{margin-top:20px}#risks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 64px;margin-top:28px}#summary #risks li{border:0;padding:0;row-gap:8px}
 #summary .trial{gap:40px 88px;margin-top:32px}#summary #tryFields{gap:32px 40px}#summary .trial td,#summary .trial th{padding-block:14px}
-#summary .topics{margin-top:20px}#summary .topics td,#summary .topics tbody th{padding-block:22px}#summary .prose{gap:32px 72px;margin-top:24px}#summary .prose p+p{margin-top:14px}
+#summary .topics{margin-top:20px}.topics td p{margin:8px 0 0;max-width:none}#summary .topics td,#summary .topics tbody th{padding-block:22px}#summary .prose{gap:32px 72px;margin-top:24px}#summary .prose p+p{margin-top:14px}
 @media(max-width:860px){#summary .two>section,#summary .two>.proof{padding-block:44px 48px!important}#risks{grid-template-columns:minmax(0,1fr);gap:36px}#summary .marks{gap:12px}#summary .marks li{padding:16px}#remarks{padding-block:24px 44px}#remarks>div{padding:22px 22px 24px}#summary #tryFields{gap:24px 16px}#summary .topics td,#summary .topics tbody th{padding-block:4px}#summary .topics tr{padding-block:22px}}
 #summary .marks li{align-content:start}#remarks li{text-wrap:pretty}#summary #risks li{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left}#summary #risks li>*{text-align:left}#summary #risks .reach{margin-block:12px}
 #summary .marks li>span:first-child{color:var(--ink);font-size:var(--t2);font-weight:700}#summary .marks small{font-size:var(--t3);font-weight:500;margin-right:6px;display:inline-block;line-height:1.4}#summary .marks b{white-space:normal;display:flex;flex-wrap:wrap;column-gap:6px;align-items:baseline}#summary .marks li>span:last-child{color:var(--ink);text-wrap:pretty}#summary .marks li{grid-template-rows:auto auto 1fr}
@@ -285,7 +285,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 @media(min-width:861px){#sensitivity .sheet.desk>.answer{margin-block:28px 32px;padding:22px 26px 24px!important}#sensitivity .sheet.desk{column-gap:36px}}
 @media(max-width:860px){#sensitivity .sheet .answer{margin:10px 0 4px;padding:10px 14px 12px!important}}
 @media(max-width:600px){#s-cases :is(th,td){padding-left:10px}#s-cases tr.has td:last-child{white-space:normal}#s-cases button+button{margin:6px 0 0}}
-.ref{display:block;width:fit-content;margin-top:4px;color:var(--go);font-size:var(--t3);font-weight:400;line-height:1.5;text-decoration:underline;text-underline-offset:3px}.cell .refs{grid-column:1/-1}.refs p{margin:4px 0 0;font-size:var(--t3);color:var(--mute);line-height:1.5}
+.ref{display:block;width:fit-content;margin-top:4px;color:var(--go);font-size:var(--t3);font-weight:400;line-height:1.5;text-decoration:underline;text-underline-offset:3px}.cell .refs{grid-column:1/-1}.src-do{display:flex;flex:none;gap:4px}.refs p{margin:4px 0 0;font-size:var(--t3);color:var(--mute);line-height:1.5}
 /* tables sit on plain white, so the ground pattern never runs behind figures; the spread shadow adds the margin without moving anything */
 :is(.scroll,#flips table,.topics,.trial table){--bg:#fff;background:#fff;border-radius:6px;box-shadow:0 0 0 14px #fff,0 0 0 15.5px var(--line);margin-block:30px!important}.scroll table{background:#fff}.trial table{margin-top:26px!important}
 #flips table tr:last-child :is(th,td),.topics tr:last-child :is(th,td){border-bottom:0}
@@ -293,7 +293,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 .src-open{justify-self:start;width:fit-content;min-height:32px;padding:4px 0;border:0;background:none;color:var(--go);font-size:var(--t3);font-weight:500;text-decoration:underline;text-underline-offset:3px}.src-open:hover{text-decoration-thickness:2px}
 .cell{grid-row:span 5}.cell>.refs{grid-row:4}.cell>details{grid-row:5}.ref-doc{display:block;font-size:var(--t3);color:var(--ink)}.src p{margin:4px 0 0;font-size:var(--t3);color:var(--mute);line-height:1.5}
 #table .name small{display:block;font-size:var(--t3);font-weight:400;color:var(--mute);white-space:normal}#tray .src-open{display:block}.src-open.none{color:var(--mute);font-weight:400;text-decoration:none}.src-open.none:hover{text-decoration:underline}
-#dSrc{max-height:calc(100dvh - 32px);overflow:auto}#dSrc h3{margin:24px 0 4px;font-size:var(--t2);font-weight:600}#dSrc label{margin-top:12px}.src-row{display:flex;gap:16px;align-items:start;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}.src-row>.src{min-width:0;overflow-wrap:anywhere}.src-row>button{flex:none;min-height:44px}#srcSay{min-height:1.5em;margin:10px 0;color:var(--mute);font-size:var(--t3)}
+#dSrc{max-height:calc(100dvh - 32px);overflow:auto}#dSrc h3{margin:24px 0 4px;font-size:var(--t2);font-weight:600}#dSrc label{margin-top:12px}.src-row{display:flex;gap:16px;align-items:start;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}.src-row>.src{min-width:0;overflow-wrap:anywhere}.src-row button{flex:none;min-height:44px}#srcSay{min-height:1.5em;margin:10px 0;color:var(--mute);font-size:var(--t3)}
 #compare>h3{margin:40px 0 0;font-size:var(--t2);font-weight:600}#leftOut{margin-top:20px}
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:22px}.duo article{--c:#1a5fa8;--c2:#edf5fc;background:#fff;border:1.5px solid var(--c2);border-top:6px solid var(--c);border-radius:16px;padding:22px 26px 12px}.duo .soc{--c:#007a3d;--c2:#e6f4eb}
 .duo h3{margin:0;color:var(--c);font-size:var(--t2);font-weight:700}.duo-n{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:16px 0 14px;padding:12px 16px;border-radius:10px;background:var(--c2)}.duo-n b{color:var(--c);font-size:var(--t1);line-height:1.3}
@@ -321,7 +321,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 <header id="top">
   <div id="caseBar"><div class="seg" role="group" aria-label="มุมมองการประเมิน"><button id="caseF">การเงิน (FIRR)</button><button id="caseE">เศรษฐศาสตร์ (EIRR)</button></div><span class="mute" id="caseText"></span></div>
   <button id="undo">เลิกทำ</button>
-  <details class="menu"><summary>เมนู</summary><div><button id="xlsx" hidden>ส่งออก Excel</button><button id="pdf" hidden>ส่งออก PDF</button><button id="copy">ทำสำเนาโครงการ</button><button id="del">ลบ</button></div></details>
+  <details class="menu"><summary>เมนู</summary><div><button id="xlsx" hidden>ส่งออก Excel</button><button id="pdf" hidden>ส่งออก PDF</button><button id="copy">ทำสำเนาโครงการ</button><button id="backOne" hidden>สำรองโครงการนี้</button><button id="backAll" hidden>สำรองทุกโครงการ</button><button id="restore">นำเข้าข้อมูล</button><button id="del">ลบ</button></div></details>
 </header>
 <div class="wrap" id="title"><input id="name" aria-label="ชื่อโครงการ" maxlength="120"><button id="rename" aria-label="แก้ชื่อโครงการ" title="แก้ชื่อโครงการ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg></button></div>
 <div class="wrap"><div id="problem" hidden></div></div>
@@ -459,8 +459,8 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
   <section id="benefit">
     <div class="head"><div><h2>ผลประโยชน์ทางเศรษฐกิจ</h2><p class="mute">ใช้คำนวณ EIRR และ ENPV เท่านั้น ไม่รวมในผลทางการเงิน ให้กรอกเฉพาะผลประโยชน์ต่อสังคมที่นอกเหนือจากรายได้ เพราะระบบนับรายได้ให้แล้ว</p></div><strong id="tBenefits"></strong></div>
     <div class="set-of"><h3>เกณฑ์ทางเศรษฐกิจ</h3><div class="cells">
-      <label>อัตราคิดลดทางสังคม (% ต่อปี)<input id="f-econ.rate" data-path="econ.rate" inputmode="decimal" maxlength="20"><span class="hint"></span><a class="ref" href="https://www.nesdc.go.th/download/%E0%B8%84%E0%B8%B9%E0%B9%88%E0%B8%A1%E0%B8%B7%E0%B8%AD%E0%B9%81%E0%B8%99%E0%B8%A7%E0%B8%97%E0%B8%B2%E0%B8%87%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%AB%E0%B8%A5%E0%B8%B1%E0%B8%81%E0%B9%80%E0%B8%81%E0%B8%93/" target="_blank" rel="noopener">คู่มือ สศช. 2567 หน้า 3-11</a></label>
-      <label>ตัวปรับค่าต้นทุน (SCF)<input id="f-econ.scf" data-path="econ.scf" inputmode="decimal" maxlength="20"><span class="hint"></span><a class="ref" href="https://www.nesdc.go.th/download/%E0%B8%84%E0%B8%B9%E0%B9%88%E0%B8%A1%E0%B8%B7%E0%B8%AD%E0%B9%81%E0%B8%99%E0%B8%A7%E0%B8%97%E0%B8%B2%E0%B8%87%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%AB%E0%B8%A5%E0%B8%B1%E0%B8%81%E0%B9%80%E0%B8%81%E0%B8%93/" target="_blank" rel="noopener">คู่มือ สศช. 2567 หน้า 3-10</a></label>
+      <div><label>อัตราคิดลดทางสังคม (% ต่อปี)<input id="f-econ.rate" data-path="econ.rate" inputmode="decimal" maxlength="20"><span class="hint"></span></label><div class="refs" id="src-rate"></div></div>
+      <div><label>ตัวปรับค่าต้นทุน (SCF)<input id="f-econ.scf" data-path="econ.scf" inputmode="decimal" maxlength="20"><span class="hint"></span></label><div class="refs" id="src-scf"></div></div>
     </div></div>
     <div id="benefits"></div><button data-add="benefits">เพิ่มผลประโยชน์</button>
     <p class="mute" style="margin-top:12px">SCF คือตัวคูณที่แปลงราคาตลาดเป็นต้นทุนที่แท้จริงของประเทศ เช่น จ่าย 100 บาท คิดเป็นต้นทุน 70 บาท แอปใช้เพื่อเปรียบเทียบเท่านั้น ENPV และ EIRR หลักใช้ต้นทุนเต็ม</p>
@@ -468,7 +468,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
   </div>
 
 </div></main>
-<footer class="wrap mute" style="padding-block:20px 40px">ตัวเลขที่กรอกเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ถูกส่งไปที่อื่น ถ้าล้างข้อมูลเบราว์เซอร์งานจะหาย จึงควรส่งออก Excel หรือ PDF เก็บไว้ ผลคำนวณเป็นค่าประมาณเพื่อประกอบการตัดสินใจ</footer>
+<footer class="wrap mute" style="padding-block:20px 40px">ตัวเลขที่กรอกเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ถูกส่งไปที่อื่น ถ้าล้างข้อมูลเบราว์เซอร์งานจะหาย จึงควรกด "สำรองทุกโครงการ" ในเมนูเก็บไว้เป็นไฟล์ ผลคำนวณเป็นค่าประมาณเพื่อประกอบการตัดสินใจ</footer>
 </fieldset>
 
 <dialog id="dNew" aria-labelledby="n-title"><form id="fNew" novalidate>
@@ -483,16 +483,19 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
   <footer><button type="button" id="n-back">ย้อนกลับ</button><button type="button" id="n-cancel" data-close>ยกเลิก</button><button class="main" id="n-next">ถัดไป</button></footer>
 </form></dialog>
 <dialog id="dSrc" aria-labelledby="srcTitle"><h2 id="srcTitle"></h2><p class="mute" id="srcNow"></p><div id="srcOwn"></div><div id="srcReady"></div>
-<form id="srcForm" novalidate><h3>แนบแหล่งของตัวเอง</h3><label>ลิงก์หรือชื่อเอกสาร<input id="srcText" maxlength="600" autocomplete="off"></label><label>หมายเหตุ เช่น หน้า หรือวันที่ประกาศ (ไม่ใส่ก็ได้)<input id="srcNote" maxlength="200" autocomplete="off"></label>
-<p id="srcSay" role="status"></p><div class="row"><button class="main">แนบ</button><button type="button" data-close>ปิด</button></div></form></dialog>
+<form id="srcForm" novalidate><h3 id="srcMode">แนบแหล่งของตัวเอง</h3><label>ลิงก์หรือชื่อเอกสาร<input id="srcText" maxlength="600" autocomplete="off"></label><label>หมายเหตุ เช่น หน้า หรือวันที่ประกาศ (ไม่ใส่ก็ได้)<input id="srcNote" maxlength="200" autocomplete="off"></label>
+<p id="srcSay" role="status"></p><div class="row"><button class="main" id="srcGo">แนบ</button><button type="button" data-close>ปิด</button></div></form></dialog>
+<input type="file" id="restoreFile" accept=".json,application/json" hidden>
+<dialog id="dIn" aria-labelledby="inTitle"><h2 id="inTitle"></h2><p id="inText" style="white-space:pre-line"></p><div class="row" style="margin-top:18px"><button class="main" data-close>ปิด</button></div></dialog>
 <dialog id="dDel"><h2 id="delTitle"></h2><p id="delText"></p><div class="row" style="margin-top:18px"><button class="main" id="delYes"></button><button data-close>ยกเลิก</button></div></dialog>
 
-<script src="public.js"></script>
-<script src="engine.js"></script>
-<script src="sample.js"></script>
-<script src="sensitivity.js"></script>
-<script src="sens.js"></script>
-<script src="export.js"></script>
-<script src="app.js"></script>
+<script src="public.js?v=20261225b"></script>
+<script src="engine.js?v=20261225b"></script>
+<script src="sample.js?v=20261225b"></script>
+<script src="sensitivity.js?v=20261225b"></script>
+<script src="sens.js?v=20261225b"></script>
+<script src="export.js?v=20261225b"></script>
+<script src="backup.js?v=20261225b"></script>
+<script src="app.js?v=20261225b"></script>
 </body>
 </html>

@@ -307,7 +307,8 @@
   // Sources the user attached to the assumptions, one row each. Only web addresses become links.
   function sources(project) {
     const web = (t) => { try { const u = new URL(/^(www\.|[\w-]+(\.[\w-]+)+\/)/i.test(t) ? 'https://' + t : t); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (e) { return ''; } };
-    return (project.vars || []).flatMap((v) => (v.refs || []).map((s) => ({ of: v.label || v.key, name: String(s.name || s.url || ''), url: web(String(s.url || '')), note: String(s.note || '') })));
+    const own = project.econRefs || {}, econ = [['econ.rate', 'อัตราคิดลดทางสังคม'], ['econ.scf', 'ตัวปรับค่าต้นทุน (SCF)']].map(([id, label]) => ({ label, refs: own[id] }));
+    return [...(project.vars || []), ...econ].flatMap((v) => (v.refs || []).map((s) => ({ of: v.label || v.key, name: String(s.name || s.url || ''), url: web(String(s.url || '')), note: String(s.note || '') })));
   }
 
   // ---------- PDF ----------
