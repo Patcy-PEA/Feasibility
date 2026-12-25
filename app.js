@@ -12,6 +12,10 @@
     return n;
   };
 
+  // A field's hint or error is read out together with the field.
+  let hints = 0;
+  const tie = (f, h) => { if (!h.id) h.id = 'hint-' + ++hints; f.setAttribute('aria-describedby', h.id); };
+
   // ---------- state ----------
   let projects = {};          // saved projects by id
   let curId = SAMPLE;
@@ -137,8 +141,9 @@
     return [...own.map(sourceLine), ...vars.filter((v) => REFS[v.key] && !seen.has(REFS[v.key][0]) && seen.add(REFS[v.key][0])).map((v) => refLink(v.key))];
   }
   function sourceButton(v) {
-    const n = (v.refs || []).length, b = el('button', { type: 'button', className: 'src-open' + (n || REFS[v.key] ? '' : ' none'), textContent: n ? 'แหล่งอ้างอิง (' + n + ')' : ECON[v.id] ? 'เปลี่ยนหรือเพิ่มแหล่งอ้างอิง' : REFS[v.key] ? 'ดูแหล่งอ้างอิง' : 'แนบแหล่งอ้างอิง' });
-    b.dataset.src = v.id; b.setAttribute('aria-label', b.textContent + ' ของ ' + v.label);
+    const n = (v.refs || []).length, bare = !n && !REFS[v.key] && !ECON[v.id], b = el('button', { type: 'button', className: 'src-open' + (bare ? ' none' : '') }), text = n ? 'แหล่งอ้างอิง (' + n + ')' : ECON[v.id] ? 'เปลี่ยนหรือเพิ่มแหล่งอ้างอิง' : REFS[v.key] ? 'ดูแหล่งอ้างอิง' : 'แนบแหล่งอ้างอิง';
+    if (bare) { b.title = text; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11l-8.500 8.500a5 5 0 0 1-7-7L13 4a3.500 3.500 0 0 1 5 5l-8.500 8.500a1.800 1.800 0 0 1-2.500-2.500L14.500 7.500"/></svg>'; } else b.textContent = text;
+    b.dataset.src = v.id; b.setAttribute('aria-label', text + ' ของ ' + v.label);
     b.onclick = () => openSources(v.id);
     return b;
   }
@@ -204,8 +209,13 @@
   }
 
   const econ = (k) => { const v = (cur.econ || {})[k]; return v == null ? { rate: '7', scf: '0.7' }[k] : v; };
+  // Browsers without field-sizing get the name's height, and its full width, from here.
+  function sizeName() {
+    if (CSS.supports('field-sizing', 'content')) return;
+    const f = $('name'); f.style.flex = '1 1 auto'; f.style.height = 'auto'; f.style.height = f.scrollHeight + 2 + 'px';
+  }
   function drawInputs() {
-    $('name').value = cur.name;
+    $('name').value = cur.name; sizeName();
     $('f-years').value = cur.years;
     $('f-rate').value = cur.discountRate;
     $('f-notes').value = cur.notes || '';
@@ -263,7 +273,7 @@
   $('lock').addEventListener('focusin', (e) => { keyBefore = /^vars\..*\.key$/.test(e.target.dataset.path || '') ? e.target.value : null; });
   $('lock').addEventListener('input', (e) => {
     const t = e.target;
-    if (t.id === 'name') cur.name = t.value;
+    if (t.id === 'name') { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/\s*[\r\n]+\s*/g, ' '); cur.name = t.value; sizeName(); }
     else if (!t.dataset.path || t.tagName === 'SELECT') return;
     else setPath(t.dataset.path, t.value);
     refresh(); saveSoon();
@@ -398,7 +408,7 @@
       const hint = f.parentElement.querySelector('.hint');
       if (!hint) return;
       const path = f.dataset.path, err = errs[path];
-      f.setAttribute('aria-invalid', String(!!err));
+      f.setAttribute('aria-invalid', String(!!err)); tie(f, hint);
       hint.className = err ? 'hint err' : 'hint';
       hint.textContent = err || '';
       if (err || f.tagName === 'SELECT' || !f.value.trim()) return;
@@ -445,10 +455,18 @@
   function drawTable(r) {
     $('cashUnit').textContent = r.ok ? 'หน่วย: ' + unit.name + ' ค่าติดลบคือเงินจ่ายออก' : 'แก้ช่องที่ผิดก่อน ตารางจึงจะแสดง';
     if (!r.ok) { $('table').replaceChildren(); return; }
-    const head = el('tr', {}, el('th', { className: 'name', textContent: 'ปีที่' }), ...r.years.map((t) => el('th', { textContent: t })));
+    const head = el('tr', {}, el('th', { className: 'name', scope: 'col', textContent: 'ปีที่' }), ...r.years.map((t) => el('th', { scope: 'col', textContent: t })));
     $('table').replaceChildren(el('thead', {}, head), el('tbody', {}, ...tableRows(r).map(([name, values, sum, factor]) =>
       el('tr', { className: sum ? 'sum' : '' }, el('th', { className: 'name', scope: 'row' }, name, ROW_HELP[name] ? el('small', { textContent: ROW_HELP[name] }) : ''), ...values.map((x) => { const none = !factor && Math.abs(x) < 0.5 * unit.div / 10 ** unit.d; return el('td', { className: x < 0 && !none ? 'neg' : '', textContent: factor ? x.toFixed(4) : none ? '–' : money(x) }); })))));
   }
+
+  // Whether every year fits decides how the table scrolls, and whether the reader is told that it does.
+  const fitCash = () => {
+    const box = $('cashBox'), seen = box.clientWidth > 0, fits = seen && $('table').offsetWidth <= box.clientWidth + 1; // hidden counts as not fitting, so opening the page never widens it
+    box.classList.toggle('fits', fits); $('cashHint').hidden = fits || !seen;
+    if (fits) box.removeAttribute('tabindex'); else box.tabIndex = 0;
+  };
+  const cashSize = new ResizeObserver(fitCash); cashSize.observe($('cashBox')); cashSize.observe($('table'));
 
   // ---------- overview ----------
   // The changeable values live in cur.sens.changes, as the sensitivity section keeps them, so saved cases can be loaded here.
@@ -531,7 +549,7 @@
       tr.classList.toggle('new', now !== model.base[f.key]);
     });
   }
-  function mark2(tr, field, text) { field.setAttribute('aria-invalid', String(!!text)); const h = tr.querySelector('.hint'); h.textContent = text; h.className = text ? 'hint err' : 'hint'; }
+  function mark2(tr, field, text) { field.setAttribute('aria-invalid', String(!!text)); const h = tr.querySelector('.hint'); tie(field, h); h.textContent = text; h.className = text ? 'hint err' : 'hint'; }
   $('tray').addEventListener('input', (e) => {
     const f = model.factors.find((x) => x.key === e.target.dataset.key), tr = e.target.closest('tr');
     tr.classList.add('typing');
@@ -553,6 +571,156 @@
   };
 
   // ---------- summary for a decision maker ----------
+  // ---------- what a charging-station plan usually leaves out ----------
+  // Each case is an example, worked on this project's own yearly figures and never written to the plan.
+  function advise(r) {
+    const s = r.scope || {}, has = (k) => Object.hasOwn(s, k) && Number.isFinite(s[k]), linked = new Set((cur.opex || []).filter((l) => l.mode === 'link').map((l) => l.id));
+    const ys = r.years, n = ys.length - 1, zero = ys.map(() => 0), power = r.lines.filter((l) => l.kind === 'opex' && linked.has(l.id)).reduce((sum, l) => sum.map((x, t) => x + l.values[t]), zero);
+    if (!has('UR') || !has('hubs') || !has('chargers') || !power.some((x) => x) || n < 3) return null;
+    const cap = has('UR_max') ? s.UR_max : 1, grow = has('ev_growth') ? s.ev_growth : 0, ur = ys.map((t) => (t ? Math.min(cap, s.UR * (1 + grow) ** (t - 1)) : 0)), up = has('price_growth') ? s.price_growth : 0;
+    const one = ys.map(() => 1), swap = Math.max(1, Math.round(n * 0.7)), top = 0.6, base = { e: one, p: one, w: 1, fee: 0, x: zero };
+    const npvOf = (list) => {
+      const c = list.reduce((c, m) => ({ e: m.e ? c.e.map((x, t) => x * m.e[t]) : c.e, p: m.p ? c.p.map((x, t) => x * m.p[t]) : c.p, w: c.w * (m.w || 1), fee: c.fee + (m.fee || 0), x: m.x ? c.x.map((v, t) => v + m.x[t]) : c.x }), base);
+      return r.npv + ys.reduce((sum, t) => sum + r.discountFactor[t] * (r.revenue[t] * (c.e[t] * c.p[t] * (1 - c.fee) - 1) - power[t] * (c.e[t] * c.w - 1) + (r.benefits ? r.benefits[t] * (c.e[t] - 1) : 0) - c.x[t]), 0);
+    };
+    const flex = has('power_base') && s.power_base > 2.9162 ? (2.9162 + (has('Ft') ? s.Ft : 0)) / (s.power_base + (has('Ft') ? s.Ft : 0)) : null;
+    const risks = [
+      up > 0 && { name: 'ราคาขายที่ปรับขึ้นไม่ได้', why: 'คู่แข่งเพิ่มขึ้นและราคาอาจถูกกำกับ แต่แผนให้ราคาขึ้นทุกปี', test: 'ราคาขายคงที่ตลอดโครงการ แต่ค่าไฟยังขึ้นตามแผน', do: { p: ys.map((t) => (t ? (1 + up) ** (1 - t) : 1)) } },
+      { name: 'ช่วงเริ่มเปิดที่คนยังใช้น้อย', why: 'สถานีใหม่ต้องใช้เวลาสร้างฐานลูกค้า แต่แผนให้ใช้งานเต็มค่าตั้งแต่ปีแรก', test: 'ปีแรกขายได้ 50% ของแผน ปีที่สอง 75%', do: { e: ys.map((t) => (t === 1 ? 0.5 : t === 2 ? 0.75 : 1)) } },
+      ur[n] > top && { name: 'เพดานการใช้งานจริง', why: 'รถมาชาร์จกระจุกบางช่วง พอใช้งานสูงมากจะเกิดคิวและลูกค้าไปที่อื่น', test: 'UR ไม่เกิน 60% แม้ความต้องการโตต่อ', do: { e: ur.map((x) => (x > top ? top / x : 1)) } },
+      { name: 'ไฟที่สูญเสียในเครื่องชาร์จ', why: 'ไฟที่ซื้อเข้ามากกว่าไฟที่ขายได้ เพราะเสียไปตอนแปลงไฟและระบบระบายความร้อน', test: 'ขายได้ 95 หน่วยจากไฟที่ซื้อ 100 หน่วย', do: { w: 1 / 0.95 } },
+      { name: 'เปลี่ยนชิ้นส่วนหลักกลางโครงการ', why: 'โมดูลจ่ายไฟ สายและหัวชาร์จเสื่อมก่อนครบอายุโครงการ O&M มักไม่ครอบคลุม', test: 'จ่ายเพิ่ม 15% ของเงินลงทุนในปีที่ ' + swap, do: { x: ys.map((t) => (t === swap ? r.capexTotal * 0.15 : 0)) } },
+      !(has('land_lease') && s.land_lease > 0) && { name: 'ค่าเช่าที่ดิน', why: 'แผนใส่ไว้ 0 บาท ถ้าไม่ใช่พื้นที่ของตัวเองจะมีรายจ่ายนี้ทุกปี', test: 'Hub ละ 20,000 บาทต่อเดือน', do: { x: ys.map((t) => (t ? s.hubs * 240000 : 0)) } },
+      { name: 'ค่าธรรมเนียมรับเงินและแพลตฟอร์ม', why: 'บัตร QR แอป และการเชื่อมกับเครือข่ายอื่นมักหักจากยอดขาย', test: 'ถูกหัก 3% ของรายได้', do: { fee: 0.03 } },
+      { name: 'เครื่องเสียและไฟดับ', why: 'เครื่องที่ใช้ไม่ได้คือรายได้ที่หายไป ควรกำหนดเป้าความพร้อมใช้งานในสัญญาซ่อม', test: 'ใช้งานได้จริง 97% ของเวลา', do: { e: ys.map((t) => (t ? 0.97 : 1)) } },
+    ].filter(Boolean).map((x) => ({ ...x, npv: npvOf([x.do]) })).sort((x, y) => x.npv - y.npv);
+    const gain = flex && { name: 'อัตราค่าไฟ Low Priority', why: 'อัตราสำหรับสถานีชาร์จ แลกกับการยอมให้การไฟฟ้าลดกำลังไฟได้เมื่อระบบตึงตัว', test: 'ใช้ 2.9162 บาท/kWh แทน ' + plain(+s.power_base.toFixed(4)) + ' บาท/kWh', npv: npvOf([{ w: flex }]) };
+    return { risks, gain, all: npvOf(risks.map((x) => x.do)), ur0: s.UR, ur: ur[n], n };
+  }
+  function drawAdvice(r, a) {
+    $('advice').hidden = !a; if (!a) return;
+    $('adviceCount').textContent = 'ดูตัวแปรทั้ง ' + (a.risks.length + (a.gain ? 1 : 0)) + ' เรื่อง พร้อมเหตุผลและตัวเลข';
+    const NPV = eco ? 'ENPV' : 'NPV', link = (text, href) => el('a', { textContent: text, href, target: '_blank', rel: 'noopener noreferrer' }), d = (x) => (x < r.npv ? 'ลดลง ' : 'เพิ่มขึ้น ') + money(Math.abs(x - r.npv));
+    $('adviceLead').replaceChildren(el('b', { textContent: 'เรื่องแรกที่ต้องพิสูจน์คืออัตราการใช้งาน (UR)' }),
+      el('p', {}, 'แผนเริ่มที่ ' + fmt(a.ur0 * 100, 1) + '%' + (a.ur > a.ur0 + 1e-9 ? ' แล้วโตจนถึง ' + fmt(a.ur * 100, 1) + '%' + ' ในปีที่ ' + a.n : ' ตลอดโครงการ') + ' เท่ากับแต่ละเครื่องต้องชาร์จรถวันละ ' + fmt(a.ur * 24, 1) + ' ชั่วโมง' + (a.ur > a.ur0 + 1e-9 ? 'ในปีสุดท้าย' : '') + (a.ur0 > 0.17 ? ' เทียบกับเครื่องชาร์จเร็วสาธารณะในสหรัฐฯ ที่ใช้งานเฉลี่ยราว 16% ในปี 2025 ตลาดไทยอาจต่างจากนี้ จึงควรใช้ข้อมูลจริงของสถานีที่เปิดอยู่มายืนยันก่อนข้ออื่น ' : ' ควรใช้ข้อมูลจริงของสถานีที่เปิดอยู่มายืนยันก่อนข้ออื่น '),
+        ...(a.ur0 > 0.17 ? [link('ที่มา: Paren ผ่าน EVChargingStations', 'https://evchargingstations.com/chargingnews/parens-2025-state-of-the-us-dc-fast-charging-industry-report/')] : [])));
+    const row = (x, more) => el('tr', {}, el('th', { scope: 'row', textContent: x.name }), ...[['ทำไมต้องคิด', [x.why, ...(more || [])]], ['ลองสมมติว่า', [x.test]], [NPV + ' จะเหลือ', [el('b', { className: x.npv < 0 ? 'low' : '', textContent: money(x.npv) }), el('small', { textContent: d(x.npv) })]]].map(([label, kids]) => { const td = el('td', {}, ...kids); td.dataset.label = label; return td; }));
+    $('adviceNpv').replaceChildren(NPV + ' จะเหลือ ', el('span', { textContent: '(' + unit.name + ')', style: 'white-space:nowrap' }));
+    $('adviceRows').replaceChildren(...a.risks.map((x) => row(x)), ...(a.gain ? [row(a.gain, [' ', link('ดูเงื่อนไขของ PEA', 'https://peavoltaev.pea.co.th/low-priority/')])] : []));
+    $('adviceAll').replaceChildren('ถ้าความเสี่ยงทั้ง ' + a.risks.length + ' เรื่องเกิดพร้อมกัน ' + NPV + ' จะเปลี่ยนจาก ' + money(r.npv) + ' เป็น ', el('b', { className: a.all < 0 ? 'low' : '', textContent: money(a.all) + ' ' + unit.name }), a.all < 0 && r.npv >= 0 ? ' โครงการจะไม่คุ้ม จึงควรหาตัวเลขจริงมาแทนตัวอย่างเหล่านี้ เริ่มจากแถวบนสุดของตาราง' : ' ควรหาตัวเลขจริงมาแทนตัวอย่างเหล่านี้ เริ่มจากแถวบนสุดของตาราง');
+  }
+
+  // ---------- how each headline figure is worked out ----------
+  const howButton = (tool) => { const b = el('button', { type: 'button', className: 'how', textContent: 'ดูวิธีคำนวณ', onclick: () => explain(tool) }); b.setAttribute('aria-label', 'ดูวิธีคำนวณ ' + tool); b.setAttribute('aria-haspopup', 'dialog'); return b; };
+  function explain(tool) {
+    const r = shown; if (!r || !r.ok) return;
+    const NPV = eco ? 'ENPV' : 'NPV', RATE = eco ? 'EIRR' : 'FIRR', WACC = eco ? 'อัตราคิดลดทางสังคม' : 'ต้นทุนเงิน (WACC)', n = r.years.length - 1, d = r.discountFactor, i = pct(r.discountRate), u = ' ' + unit.name;
+    const sum = (l) => l.reduce((s, x) => s + x, 0), off = (l) => l.map((x, t) => x * d[t]), sup = (x) => el('sup', { textContent: x }), f4 = (x) => x.toFixed(4), minus = (x) => (x < 0 ? '(' + money(x) + ')' : money(x));
+    const h = (x) => el('h3', { textContent: x }), p = (...x) => el('p', {}, ...x), formula = (...x) => el('p', { className: 'formula' }, ...x), step = (text, ...sums) => el('li', {}, text, ...sums.map((s) => el('b', {}, ...[].concat(s))));
+    const terms = (...rows) => el('dl', {}, ...rows.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })]));
+    const cell = (x) => (typeof x === 'number' ? el('td', { className: x < 0 && money(x) !== money(0) ? 'neg' : '', textContent: money(x) }) : el('td', { textContent: x }));
+    const table = (name, heads, rows, foot, hit) => {
+      const box = el('div', { className: 'scroll', tabIndex: 0 }, el('p', { className: 'unit', textContent: 'หน่วย: ' + unit.name }), el('table', {}, el('thead', {}, el('tr', {}, ...heads.map((x) => el('th', { scope: 'col', textContent: x })))),
+        el('tbody', {}, ...rows.map(([a, ...x], t) => el('tr', { className: t === hit ? 'hit' : '' }, el('th', { scope: 'row', textContent: a }), ...x.map(cell)))),
+        ...(foot ? [el('tfoot', {}, el('tr', {}, el('th', { scope: 'row', textContent: foot[0] }), ...foot.slice(1).map(cell)))] : [])));
+      box.setAttribute('role', 'region'); box.setAttribute('aria-label', name); return box;
+    };
+    const flowName = 'เงินสดสุทธิ' + (eco ? 'รวมประโยชน์ต่อสังคม' : ''), flowIs = (eco ? 'รายได้ + ประโยชน์ต่อสังคม' : 'รายได้') + ' − ค่าใช้จ่าย − เงินลงทุน', k = Math.min(1, n);
+    const ledger = (...rows) => el('dl', { className: 'ledger' }, ...rows.filter(Boolean).map(([a, x]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: x }))));
+    const shownSum = [r.revenue[k], r.benefits ? r.benefits[k] : 0, -r.opex[k], -r.capex[k]].reduce((s, x) => s + Number(money(x).replace(/,/g, '')), 0), rounded = Math.abs(shownSum - Number(money(r.net[k]).replace(/,/g, ''))) > 1e-6;
+    const factorNote = (rate, last) => p('ตัวคูณคิดลด บอกว่าเงิน 1 บาทของปีนั้นมีค่ากี่บาทในวันนี้ ยิ่งไกลยิ่งน้อย เพราะเงินที่มีวันนี้เอาไปลงทุนให้งอกได้ปีละ ' + pct(rate) + ' เช่น ปีที่ ' + n + ' ตัวคูณคือ ' + f4(last) + ' แปลว่าเงิน 1 บาทที่จะได้ในปีที่ ' + n + ' มีค่าเท่ากับ ' + fmt(last, 2) + ' บาทในวันนี้');
+    // The same sum as a sheet: figures at full precision and live formulas, ready to paste at A1.
+    const N = n + 2, num = (x) => String(+(x / unit.div).toPrecision(15)), rate = +(r.discountRate * 100).toFixed(6) + '%';
+    const excel = (heads, row, ...results) => {
+      const said = el('span', { className: 'mute' }), b = el('button', { type: 'button', textContent: 'คัดลอกตารางพร้อมสูตร', onclick: async () => {
+        const text = [heads, ...r.years.map((t) => row(t, t + 2)), [], ...results].map((x) => x.join('\t')).join('\n');
+        try { await navigator.clipboard.writeText(text); said.textContent = 'คัดลอกแล้ว เปิดชีตเปล่า คลิกช่อง A1 แล้ววาง'; } catch (e) { said.textContent = 'เบราว์เซอร์ไม่อนุญาตให้คัดลอก'; }
+      } });
+      said.setAttribute('role', 'status');
+      return [h('คำนวณเองใน Excel'), p('คอลัมน์ ' + heads.map((x, k) => 'ABCDE'[k] + ' คือ' + x).join(', ') + ' เริ่มข้อมูลปีที่ 0 ที่แถว 2'),
+        el('dl', { className: 'cells2' }, ...results.map(([a, x]) => el('div', {}, el('dt', { textContent: a }), el('dd', {}, el('code', { textContent: x }))))), el('div', { className: 'copy' }, b, said)];
+    };
+    let out;
+    if (tool === 'NPV' || tool === 'ENPV') out = [
+      h('คืออะไร'), p('กำไรทั้งโครงการเมื่อคิดเป็นเงินวันนี้ คือ' + (eco ? 'ประโยชน์' : 'เงิน') + 'ที่จะได้ทุกปีหลังปรับเป็นค่าเงินวันนี้ หักด้วยเงินที่ต้องจ่ายทั้งหมด'),
+      h('สูตร'), formula(NPV + ' = เงินที่เหลือของทุกปี คิดเป็นเงินวันนี้ แล้วบวกกัน'),
+      terms(['คิดเป็นเงินวันนี้', 'เงินสดสุทธิของปีนั้น × ตัวคูณคิดลด'], ['เงินสดสุทธิ', flowIs], ['ตัวคูณคิดลด', '1 ÷ (1 + ' + i + ') ยกกำลังเลขปี โดย ' + i + ' คือ' + WACC]),
+      h('คำนวณทีละขั้น'), el('ol', {},
+        el('li', {}, 'ดูก่อนว่าแต่ละปีเหลือเงินเท่าไร เรียกว่าเงินสดสุทธิ ตัวอย่างของปีที่ ' + k,
+          ledger(['รายได้', money(r.revenue[k])], r.benefits && ['บวก ประโยชน์ต่อสังคม', money(r.benefits[k])], ['หัก ค่าใช้จ่าย', money(-r.opex[k])], r.capex[k] && ['หัก เงินลงทุน', money(-r.capex[k])], ['เหลือเงินสดสุทธิ' + (rounded ? ' (คิดจากค่าเต็มก่อนปัดเศษ)' : ''), money(r.net[k])])),
+        step('หาว่าเงิน 1 บาทของปีที่ ' + k + ' มีค่ากี่บาทในวันนี้ เรียกว่าตัวคูณคิดลด', ['1 ÷ (1 + ' + i + ')', sup(k), ' = ' + f4(d[k]) + ' บาท']),
+        step('คูณกัน จะได้ว่าเงินที่เหลือในปีที่ ' + k + ' มีค่าเท่าไรในวันนี้', 'เงินสดสุทธิ ' + minus(r.net[k]) + ' × ตัวคูณคิดลด ' + f4(d[k]) + ' = ' + money(r.pv[k]) + u),
+        step('ทำแบบนี้ให้ครบทุกปีตามตารางด้านล่าง แล้วบวกช่องขวาสุดเข้าด้วยกัน', NPV + ' = ' + money(r.npv) + u)),
+      factorNote(r.discountRate, d[n]),
+      table('มูลค่าปัจจุบันรายปี', ['ปีที่', 'เงินสดสุทธิ', 'ตัวคูณคิดลด', 'คิดเป็นเงินวันนี้'], r.years.map((t) => [t, r.net[t], f4(d[t]), r.pv[t]]), ['รวม', sum(r.net), '', r.npv]),
+      ...excel(['ปีที่', 'เงินสดสุทธิ', 'ตัวคูณคิดลด', 'คิดเป็นเงินวันนี้'], (t, R) => [t, num(r.net[t]), '=1/(1+' + rate + ')^A' + R, '=B' + R + '*C' + R], [NPV, '=SUM(D2:D' + N + ')'], ['ตรวจด้วยฟังก์ชัน NPV', '=NPV(' + rate + ',B3:B' + N + ')+B2']),
+      h('สรุป'), p(r.npv >= 0 ? NPV + ' ไม่ติดลบ แปลว่าโครงการให้ผลตอบแทนถึง ' + i + ' ต่อปีตามเกณฑ์แล้ว และยังเหลืออีก ' + money(r.npv) + u + ' จึงถือว่าคุ้ม' : NPV + ' ติดลบ แปลว่าผลตอบแทนยังไม่ถึง ' + i + ' ต่อปีตามเกณฑ์ ยังขาดอีก ' + money(-r.npv) + u + ' จึงถือว่ายังไม่คุ้ม'),
+    ];
+    else if (tool === 'FIRR' || tool === 'EIRR') {
+      const x = r.irr, all = E.irrs(r.net), rates = x == null ? [0, r.discountRate, 0.1, 0.2] : [0, r.discountRate, x, Math.ceil(x * 100 + 3) / 100], tries = [...new Set(rates)].sort((a, b) => a - b), gap = x == null ? 0 : (x - r.discountRate) * 100;
+      out = [
+        h('คืออะไร'), p('อัตราผลตอบแทนเฉลี่ยต่อปีของโครงการ คืออัตราคิดลดที่ทำให้ ' + NPV + ' เท่ากับ 0 พอดี'),
+        h('สูตร'), formula(RATE + ' = อัตราคิดลดที่ใส่แล้วทำให้ ' + NPV + ' = 0'),
+        terms([NPV, 'เงินสดสุทธิทุกปีคิดเป็นเงินวันนี้ แล้วบวกกัน'], ['เงินสดสุทธิ', flowIs]),
+        h('คำนวณทีละขั้น'), el('ol', {},
+          step('ใช้เงินสดสุทธิรายปีชุดเดียวกับ ' + NPV),
+          step('ย้ายข้างสมการหาคำตอบตรง ๆ ไม่ได้ จึงลองอัตราคิดลดหลายค่า แล้วบีบช่วงให้แคบลงจน ' + NPV + ' เป็น 0 หลักการเดียวกับสูตร IRR ใน Excel'),
+          ...(x == null ? [] : [step('อัตราที่ทำให้ ' + NPV + ' เป็น 0', RATE + ' = ' + pct(x))])),
+        table('ลองอัตราคิดลด', ['อัตราคิดลดที่ลอง', NPV], tries.map((q) => [pct(q) + (q === x ? ' = ' + RATE : q === r.discountRate ? (eco ? ' (เกณฑ์)' : ' (WACC)') : ''), E.npv(q, r.net)]), null, tries.indexOf(x)),
+        ...(x == null ? [] : [h('ตรวจคำตอบ'), p('ใช้ ' + pct(x) + ' คิดลดเงินทุกปี ผลรวมต้องเป็น 0'),
+          table('ตรวจคำตอบรายปี', ['ปีที่', 'เงินสดสุทธิ', 'ตัวคูณคิดลดที่ ' + pct(x), 'คิดเป็นเงินวันนี้'], r.years.map((t) => [t, r.net[t], f4(1 / (1 + x) ** t), r.net[t] / (1 + x) ** t]), ['รวม', sum(r.net), '', E.npv(x, r.net)]),
+          ...excel(['ปีที่', 'เงินสดสุทธิ'], (t) => [t, num(r.net[t])], [RATE, '=IRR(B2:B' + N + ')'])]),
+        h('สรุป'), p(x == null ? (all.length > 1 ? 'เงินสดสุทธิสลับบวกลบหลายครั้ง จึงมีคำตอบได้หลายค่า คือ ' + all.map(pct).join(', ') + ' ให้ใช้ ' + NPV + ' ตัดสินแทน' : 'ไม่มีอัตราใดที่ทำให้ ' + NPV + ' เป็น 0 ให้ใช้ ' + NPV + ' ตัดสินแทน')
+          : Math.abs(gap) < 0.005 ? RATE + ' เท่ากับ' + WACC + ' ' + i + ' พอดี โครงการเสมอตัว' : RATE + ' ' + (gap > 0 ? 'สูงกว่า' : 'ต่ำกว่า') + WACC + ' ' + i + ' อยู่ ' + fmt(Math.abs(gap), 2) + ' จุด จึงถือว่า' + (gap > 0 ? 'คุ้ม' : 'ยังไม่คุ้ม')),
+      ];
+    } else if (tool === 'Payback') {
+      const c = r.cumulative, at = r.payback, y = at == null ? -1 : Math.ceil(at - 1e-9), later = E.payback(r.pv), end = c[n];
+      out = [
+        h('คืออะไร'), p('จำนวนปีนับจากปีที่ลงทุน จนเงินที่ได้สะสมกลับมาเท่ากับเงินที่จ่ายไป ยังไม่คิดว่าค่าเงินลดลงตามเวลา'),
+        h('สูตร'), formula('Payback = ปีสุดท้ายที่ยอดสะสมยังติดลบ + (ยอดที่ยังขาด ÷ เงินสดสุทธิของปีถัดไป)'),
+        terms(['ยอดสะสม', 'เงินสดสุทธิบวกต่อกันมาตั้งแต่ปีที่ 0'], ['เงินสดสุทธิ', flowIs]),
+        h('คำนวณทีละขั้น'), ...(at == null ? [p(end < 0 ? 'เมื่อครบ ' + n + ' ปี ยอดสะสมยังติดลบ ' + money(-end) + u + ' จึงไม่คืนทุนภายในอายุโครงการ' : 'ยอดสะสมไม่เคยติดลบ จึงไม่มีช่วงที่ต้องรอคืนทุน')] : [el('ol', {},
+          step('บวกเงินสดสุทธิสะสมไปทีละปี จนยอดเปลี่ยนจากลบเป็นบวก ซึ่งเกิดในปีที่ ' + y),
+          step('สิ้นปีที่ ' + (y - 1) + ' ยังขาดอยู่', money(-c[y - 1]) + u),
+          step('ปีที่ ' + y + ' ได้เงินสดสุทธิ ' + money(r.net[y]) + u + ' จึงใช้เวลาอีกเพียงบางส่วนของปี', 'เงินที่ยังขาด ' + money(-c[y - 1]) + ' ÷ เงินที่ได้ทั้งปี ' + money(r.net[y]) + ' = ' + fmt(-c[y - 1] / r.net[y], 2) + ' ปี'),
+          step('รวมกัน', (y - 1) + ' + ' + fmt(-c[y - 1] / r.net[y], 2) + ' = ' + fmt(at, 2) + ' ปี หรือประมาณ ' + yearsText(at)))]),
+        table('ยอดสะสมรายปี', ['ปีที่', 'เงินสดสุทธิ', 'ยอดสะสม', 'สะสมหลังคิดลด'], r.years.map((t) => [t, r.net[t], c[t], r.cumulativePv[t]]), null, y),
+        ...(at == null ? [] : excel(['ปีที่', 'เงินสดสุทธิ', 'ยอดสะสม'], (t, R) => [t, num(r.net[t]), '=SUM(B$2:B' + R + ')'], ['Payback (ปี)', '=A' + (y + 1) + '+(-C' + (y + 1) + '/B' + (y + 2) + ')'])),
+        h('สรุป'), p(at == null ? 'ระยะเวลาคืนทุนใช้ตัดสินโครงการนี้ไม่ได้ ให้ดู ' + NPV + ' ประกอบ' : 'คืนทุนใน ' + yearsText(at) + ' จากอายุโครงการ ' + n + ' ปี โดยถือว่าเงินเข้าสม่ำเสมอตลอดทั้งปี'),
+        p(later == null ? 'ถ้าคิดค่าเงินที่ลดลงตามเวลาด้วยอัตรา ' + i + ' จะไม่คืนทุนภายในอายุโครงการ' : 'ถ้าคิดค่าเงินที่ลดลงตามเวลาด้วยอัตรา ' + i + ' จะคืนทุนใน ' + yearsText(later) + ' ดูได้จากช่องสะสมหลังคิดลด'),
+      ];
+    } else {
+      const inc = off(r.revenue), soc = r.benefits ? off(r.benefits) : null, run = off(r.opex), cap = off(r.capex), good = soc ? inc.map((x, t) => x + soc[t]) : inc, cost = run.map((x, t) => x + cap[t]), B = sum(good), C = sum(cost), q = B / C, gain = eco ? 'ประโยชน์' : 'รายได้';
+      out = [
+        h('คืออะไร'), p('จ่ายไป 1 บาท ได้' + gain + 'กลับมากี่บาท โดยคิดทั้งสองฝั่งเป็นเงินวันนี้'),
+        h('สูตร'), formula('B/C Ratio = มูลค่าปัจจุบันของ' + gain + 'ทั้งหมด ÷ มูลค่าปัจจุบันของรายจ่ายทั้งหมด'),
+        terms([gain, eco ? 'รายได้ + ประโยชน์ต่อสังคม' : 'รายได้ของโครงการ'], ['รายจ่าย', 'เงินลงทุน + ค่าใช้จ่ายทุกปี'], ['คิดลดที่', WACC + ' ' + i]),
+        h('คำนวณทีละขั้น'), el('ol', {},
+          step('คูณ' + gain + 'แต่ละปีด้วยตัวคูณคิดลด แล้วรวมทุกปี', ...(soc ? ['รายได้ ' + money(sum(inc)) + ' + ประโยชน์ต่อสังคม ' + money(sum(soc)) + ' = ' + money(B) + u] : [money(B) + u])),
+          step('ทำแบบเดียวกันกับรายจ่าย', 'เงินลงทุน ' + money(sum(cap)) + ' + ค่าใช้จ่าย ' + money(sum(run)) + ' = ' + money(C) + u),
+          step('หารกัน', gain + ' ' + money(B) + ' ÷ รายจ่าย ' + money(C) + ' = ' + fmt(q, 2) + ' เท่า')),
+        factorNote(r.discountRate, d[n]),
+        table('มูลค่าปัจจุบันของ' + gain + 'และรายจ่าย', ['ปีที่', 'ตัวคูณคิดลด', gain + ' (เงินวันนี้)', 'รายจ่าย (เงินวันนี้)'], r.years.map((t) => [t, f4(d[t]), good[t], cost[t]]), ['รวม', '', B, C]),
+        ...excel(['ปีที่', gain, 'รายจ่าย', 'ตัวคูณคิดลด'], (t, R) => [t, num(r.revenue[t] + (r.benefits ? r.benefits[t] : 0)), num(r.opex[t] + r.capex[t]), '=1/(1+' + rate + ')^A' + R], ['B/C Ratio', '=SUMPRODUCT(B2:B' + N + ',D2:D' + N + ')/SUMPRODUCT(C2:C' + N + ',D2:D' + N + ')']),
+        h('สรุป'), p('จ่าย 1 บาท ได้' + gain + 'กลับมา ' + fmt(q, 2) + ' บาท ' + (q >= 1 ? 'ไม่ต่ำกว่า 1 เท่า จึงถือว่าคุ้ม' : 'ต่ำกว่า 1 เท่า จึงถือว่ายังไม่คุ้ม')),
+        p('ตรวจคำตอบ: ' + money(B) + ' − ' + money(C) + ' = ' + money(B - C) + ' ซึ่งตรงกับ ' + NPV),
+      ];
+    }
+    $('howTitle').textContent = tool + ' คำนวณอย่างไร';
+    $('howBody').replaceChildren(...out, el('p', { className: 'mute', textContent: 'ตัวเลขที่แสดงปัดเศษแล้ว แต่คำนวณด้วยค่าเต็ม ผลบวกจึงอาจต่างกันที่ทศนิยมตัวท้าย', style: 'margin-top:22px' }));
+    $('dHow').showModal(); $('dHow').scrollTop = 0;
+  }
+  $('dHow').onclick = (e) => { if (e.target === $('dHow')) $('dHow').close(); };   // a press on the backdrop
+
+  // The character: its face follows the result, and it moves once when the face changes or it is pressed.
+  function react(use) {
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const sad = use.getAttribute('href') === '#palWorry';
+    use.parentNode.animate({ transform: sad ? ['none', 'translateX(-5px) rotate(-4deg)', 'translateX(5px) rotate(4deg)', 'translateX(-4px) rotate(-3deg)', 'none'] : ['none', 'scale(1.08,.9)', 'translateY(-16px) scale(.96,1.06)', 'scale(1.06,.94)', 'none'] }, { duration: 620, easing: 'ease-out' });
+  }
+  function setFace(use, id) { if (use.getAttribute('href') === '#' + id) return; use.setAttribute('href', '#' + id); react(use); }
+  $('notesPal').parentNode.onclick = () => react($('notesPal'));
+
   function drawSummary() {
     const r = shown, li = (cls, ...kids) => el('li', { className: cls }, ...kids), span = (t) => el('span', { textContent: t });
     ['marks', 'risks', 'proof', 'prose'].forEach((k) => $(k).replaceChildren());
@@ -564,7 +732,7 @@
     // The verdict, then why: each figure is headed by the reason it gives for or against.
     const worth = (l) => l.reduce((s, x, t) => s + x * r.discountFactor[t], 0), ratio = (worth(r.revenue) + (r.benefits ? worth(r.benefits) : 0)) / (worth(r.opex) + worth(r.capex)); // each view holds only its own figures
     const RATE = eco ? 'EIRR' : 'FIRR', NPV = eco ? 'ENPV' : 'NPV', high = r.irr != null && r.irr >= r.discountRate;
-    const why = (tool, text, reason, ok, small) => li(ok ? '' : 'low', span(tool), el('b', {}, text, ...(small ? [el('small', { textContent: small })] : [])), span(reason));
+    const why = (tool, text, reason, ok, small) => li(ok ? '' : 'low', span(tool), el('b', {}, text, ...(small ? [el('small', { textContent: small })] : [])), span(reason), howButton(tool));
     const rateWhy = (ok, social, x) => (ok ? 'สูงกว่า' : 'ต่ำกว่า') + (social ? 'เกณฑ์ทางสังคม ' : 'ต้นทุนเงิน (WACC) ') + pct(x);
     $('sumTitle').textContent = eco ? (good ? 'คุ้มค่าต่อสังคม ถ้าเป็นไปตามแผน' : 'ยังไม่คุ้มค่าต่อสังคม ตามแผนนี้') : good ? 'น่าลงทุน ถ้าเป็นไปตามแผน' : 'ยังไม่น่าลงทุน ตามแผนนี้';
     $('sumText').textContent = 'เพราะลงทุน ' + whole(r.capexTotal) + ' ดำเนินงาน ' + life + ' ปี แล้วได้' + (eco ? 'ประโยชน์' : 'เงิน') + 'กลับมา' + (good ? 'มากกว่า' : 'น้อยกว่า') + 'ที่ลงทุน ' + big(Math.abs(r.npv)) + ' เมื่อคิดเป็นเงินวันนี้';
@@ -591,16 +759,24 @@
     const spanText = (f, k) => { const l = f.parts.map((x) => model.base[x] * k); return (f.key === 'group:cost' ? fmt(l.reduce((s, x) => s + x, 0), 2) : l.map((x) => fmt(x, 2)).join(' และ ')) + ' ' + model.factors.find((x) => x.key === f.parts[0]).unit; };
     const at = (f, k) => (grouped(f) ? spanText(f, k) : say2(f, model.base[f.key] * k));
     $('riskNote').textContent = list.length ? 'คิดทีละข้อ โดยให้ตัวเลขอื่นเป็นไปตามแผน' : '';
-    $('risks').replaceChildren(...list.map(({ f, p }) => li('', el('b', { textContent: nameOfRow(f).replace(/\s*\([^)]*\)/g, '') }), el('strong', { textContent: (good ? (p > 0 ? 'ไม่เกิน ' : 'ไม่ต่ำกว่า ') : p > 0 ? 'เพิ่มเป็น ' : 'ลดเหลือ ') + at(f, 1 + p / 100) }),
-        el('span', { textContent: 'ในแผนใช้ ' + at(f, 1) }), el('span', { textContent: (good ? (p > 0 ? 'เพิ่มได้อีก ' : 'ลดได้อีก ') : p > 0 ? 'ต้องเพิ่มอีก ' : 'ต้องลดอีก ') + fmt(Math.abs(p), 1) + '%' }))),
-      ...(list.length ? [] : [li('mute', 'ไม่มีตัวแปรหลักตัวใดตัวเดียวที่เปลี่ยนคำตอบได้')]));
+    // Every row shares one axis with the plan in the middle, coloured like the payback chart: green where the project is worthwhile.
+    const reach = Math.max(1, ...list.map(({ p }) => Math.abs(p))) * 1.35, spot = (p) => 50 + (p / reach) * 50;
+    $('riskKey').hidden = !list.length;
+    $('risks').replaceChildren(...list.map(({ f, p }) => {
+      const track = el('div', { className: 'track' }, el('i'), el('u'), el('s')), [zone, edge] = track.children, right = good === p < 0;   // which side of the edge is worthwhile
+      zone.style.left = right ? spot(p) + '%' : '0'; zone.style.right = right ? '0' : 100 - spot(p) + '%'; edge.style.left = spot(p) + '%'; track.setAttribute('aria-hidden', 'true');
+      return li('', el('div', {}, el('b', { textContent: nameOfRow(f).replace(/\s*\([^)]*\)/g, '') }), el('strong', { textContent: (good ? (p > 0 ? 'ไม่เกิน ' : 'ไม่ต่ำกว่า ') : p > 0 ? 'เพิ่มเป็น ' : 'ลดเหลือ ') + at(f, 1 + p / 100) }), el('span', { textContent: 'ในแผนใช้ ' + at(f, 1) })),
+        track, el('p', {}, good ? (p > 0 ? 'เพิ่มได้อีก ' : 'ลดได้อีก ') : p > 0 ? 'ต้องเพิ่มอีก ' : 'ต้องลดอีก ', el('b', { textContent: fmt(Math.abs(p), 1) + '%' })));
+    }), ...(list.length ? [] : [li('mute', 'ไม่มีตัวแปรหลักตัวใดตัวเดียวที่เปลี่ยนคำตอบได้')]));
     // What the character points out: the tightest margin, the least proven number, and what is left out.
     const note = (head, text) => li('', el('b', { textContent: head }), span(text)), first = list[0];
+    const advice = advise(r); drawAdvice(r, advice);
     $('notesTitle').textContent = good ? 'ข้อสังเกต เรื่องที่ต้องระวัง' : 'ข้อสังเกต';
-    $('notesPal').setAttribute('href', good ? '#palGood' : '#palWorry');
+    setFace($('notesPal'), !good ? 'palWorry' : first && Math.abs(first.p) < 10 ? 'palCare' : 'palGood');   // careful: a change under 10% would turn the answer
     $('notesList').replaceChildren(...[
       first && note(good ? 'ระวัง' + nameOfRow(first.f).replace(/\s*\([^)]*\)/g, '') : 'ทางที่เปลี่ยนน้อยที่สุด', (good ? (first.p > 0 ? 'เพิ่มขึ้น' : 'ลดลง') + 'เกิน ' + fmt(Math.abs(first.p), 1) + '% โครงการจะไม่คุ้ม' : (first.p > 0 ? 'เพิ่ม' : 'ลด') + nameOfRow(first.f).replace(/\s*\([^)]*\)/g, '') + ' ' + fmt(Math.abs(first.p), 1) + '% โครงการจึงจะคุ้ม')),
       note('ยังไม่รวมภาษีและดอกเบี้ย', 'ถ้านำมาคิดด้วย ผลตอบแทนจะต่ำกว่านี้'),
+      advice && li('', el('b', { textContent: 'ยังมี ' + advice.risks.length + ' เรื่องที่แผนไม่ได้เผื่อ' }), span('ถ้าเกิดพร้อมกันตามตัวอย่าง ' + NPV + ' จะเหลือ ' + big(advice.all)), el('button', { type: 'button', className: 'how', textContent: 'ดูตัวแปรที่ควรคิดเพิ่ม', onclick: () => $('advice').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }) })),
     ].filter(Boolean));
     // One row per topic: what it is, what the plan assumes, what would confirm it.
     const byKey = (key) => { const v = cur.vars.find((x) => x.key === key); return v && 'vars:' + v.id; }, gains = eco ? (cur.benefits || []).map((l) => byKey(String(l.price).trim()) || 'line:' + l.id) : [];
@@ -615,6 +791,7 @@
     const cells = (name, what, plan, check) => el('tr', {}, el('th', { scope: 'row', textContent: name }), ...[['คืออะไร', what], ['ในแผนใช้', plan], ['ควรยืนยันด้วย', check]].map(([label, x]) => { const td = el('td', {}, ...[].concat(x)); td.dataset.label = label; return td; }));
     $('proof').replaceChildren(...topics.map((f) => cells(f.key === 'scale:capex' ? 'เงินลงทุน' : nameOfRow(f).replace(/\s*\([^)]*\)/g, ''), ...(([what, check]) => [what, f.key === 'scale:capex' ? whole(r.capexTotal) : f.parts ? partsText(f) : grouped(f) ? 'ตามที่กรอกไว้' : say2(f, model.base[f.key]), [check, ...refsOf((f.parts || [f.key]).map((k) => (cur.vars.find((v) => 'vars:' + v.id === k) || {}).key))]])(about[f.key] || ['ตัวเลขที่กรอกไว้ ซึ่งมีผลต่อคำตอบมาก', 'เอกสารหรือข้อมูลจริงที่รองรับ']))),
       cells('ภาษีและดอกเบี้ย', 'รายจ่ายที่ผลในหน้านี้ยังไม่ได้หักออก', 'ยังไม่รวม', 'ฝ่ายการเงินหรือบัญชี ว่าต้องนำมาคิดหรือไม่'));
+    $('proofNames').textContent = 'มี ' + $('proof').rows.length + ' เรื่อง: ' + [...$('proof').rows].map((x) => x.cells[0].textContent).join(', ');
     $('tryFields').replaceChildren(...topics.flatMap((f) => f.parts || [f.key]).map((key) => {
       const f = model.factors.find((x) => x.key === key), field = el('input', { inputMode: 'decimal', autocomplete: 'off' });
       field.dataset.key = key;
@@ -622,24 +799,24 @@
     }));
     $('tryHint').textContent = byKey('Ft') && Math.abs(model.base[byKey('Ft')] - 0.4) > 1e-9 ? 'เช่น ลองแก้ค่า Ft เป็น 0.40 ' : '';
     // The same figures as prose, for a memo: always both cases, whichever one is on screen.
-    const all = model.engine.run(model.base, []).result, soc = all.econ, short = (f) => nameOfRow(f).replace(/\s*\([^)]*\)/g, ''), planOf = (f) => short(f) + ' ที่ ' + (f.parts ? partsText(f) : say2(f, model.base[f.key]));
-    const against = (irr, rate, name) => (Math.abs(irr - rate) < 5e-5 ? 'เท่ากับ' : irr > rate ? 'สูงกว่า' : 'ต่ำกว่า') + name + ' ' + pct(rate) + (Math.abs(irr - rate) < 5e-5 ? '' : ' อยู่ ' + fmt(Math.abs(irr - rate) * 100, 2) + ' จุด');
-    const returns = (x, rate, N, R, name) => N + ' เท่ากับ ' + big(x.npv) + (x.irr != null ? ' และ ' + R + ' เท่ากับ ' + pct(x.irr) + ' ซึ่ง' + against(x.irr, rate, name) : ' ส่วน ' + R + (x.many ? ' มีหลายค่า จึงใช้ ' : ' หาค่าไม่ได้ จึงใช้ ') + N + ' ตัดสิน');
-    const back = (p) => (p == null ? ' และไม่คืนทุนภายในอายุโครงการ' : ' โดยคืนทุนใน ' + yearsText(p));
-    const said = topics.filter((f) => f.key !== 'scale:capex' && !(cur.benefits || []).some((l) => f.key === 'line:' + l.id || f.key === byKey(String(l.price).trim())) && (f.parts || !grouped(f))).map(planOf);
-    const yesF = all.npv >= 0, yesE = soc && soc.npv >= 0;
+    const all = model.engine.run(model.base, []).result, soc = all.econ, short = (f) => nameOfRow(f).replace(/\s*\([^)]*\)/g, '');
+    const gapText = (irr, rate, name) => { const g = (irr - rate) * 100; return Math.abs(g) < 0.005 ? 'เท่ากับ' + name + 'พอดี' : (g > 0 ? 'สูงกว่า' : 'ต่ำกว่า') + name + 'อยู่ ' + fmt(Math.abs(g), 2) + ' จุด'; };
+    const returns = (x, rate, N, R, name) => '**' + N + ' ' + big(x.npv) + '** ' + (x.irr != null ? 'และผลตอบแทน **' + R + ' ' + pct(x.irr) + '** ต่อปี ซึ่ง' + gapText(x.irr, rate, name) : 'ส่วน ' + R + (x.many ? ' มีหลายค่า จึงใช้ ' : ' หาค่าไม่ได้ จึงใช้ ') + N + ' ตัดสิน');
+    const back = (p) => (p == null ? ' และไม่คืนทุนภายในอายุโครงการ' : ' และคืนทุนใน **' + yearsText(p) + '**');
+    const said = topics.filter((f) => f.key !== 'scale:capex' && !(cur.benefits || []).some((l) => f.key === 'line:' + l.id || f.key === byKey(String(l.price).trim())) && (f.parts || !grouped(f))).map((f) => short(f) + ' ' + at(f, 1));
+    const yesF = all.npv >= 0, yesE = soc && soc.npv >= 0, first1 = list[0];
+    // Read from top to bottom: the answer, what it rests on, the two views, then what could change it. ** marks a key figure.
     const prose = [
-      ['สมมติฐาน', 'โครงการใช้เงินลงทุน ' + whole(r.capexTotal) + ' และมีระยะเวลาดำเนินงาน ' + life + ' ปี' + (said.length ? ' โดยใช้' + said.map((t, n) => (n && n === said.length - 1 ? 'และ' : '') + t).join(' ') : ''),
-        'การวิเคราะห์ทางการเงินใช้อัตราคิดลด (WACC) ' + pct(all.rate) + (soc ? ' ส่วนทางเศรษฐศาสตร์ใช้อัตราคิดลดทางสังคม ' + pct(all.econRate / 100) + ' และรวมผลประโยชน์ภายนอก ' + big(soc.benefits.find((x) => x) || 0) + ' ในปีแรก' : '') + ' ผลทั้งหมดยังไม่รวมภาษีและดอกเบี้ย'],
-      ['ผลการวิเคราะห์', 'ด้านการเงิน ' + returns(all, all.rate, 'NPV', 'FIRR', ' WACC') + back(all.payback),
-        soc ? 'ด้านเศรษฐศาสตร์ ' + returns(soc, all.econRate / 100, 'ENPV', 'EIRR', 'อัตราคิดลดทางสังคม') + back(E.payback(soc.flows)) : 'ยังไม่ได้วิเคราะห์ด้านเศรษฐศาสตร์ เพราะยังไม่ได้กรอกผลประโยชน์ต่อสังคม'],
-      ['ข้อสรุป', 'ภายใต้สมมติฐานข้างต้น โครงการ' + (!soc ? (yesF ? 'คุ้มค่าทางการเงิน' : 'ยังไม่คุ้มค่าทางการเงิน') : yesF && yesE ? 'คุ้มค่าทั้งทางการเงินและทางเศรษฐศาสตร์' : yesF ? 'คุ้มค่าทางการเงิน แต่ยังไม่คุ้มค่าทางเศรษฐศาสตร์' : yesE ? 'คุ้มค่าทางเศรษฐศาสตร์ แต่ยังไม่คุ้มค่าทางการเงิน' : 'ยังไม่คุ้มค่าทั้งทางการเงินและทางเศรษฐศาสตร์'),
-        (list.length ? 'ตัวแปรที่มีผลต่อคำตอบ' + (eco ? 'ทางเศรษฐศาสตร์' : 'ทางการเงิน') + 'มากที่สุดคือ' + short(list[0].f) + ' หาก' + (list[0].p > 0 ? 'เพิ่มขึ้น' : 'ลดลง') + 'เกิน ' + fmt(Math.abs(list[0].p), 1) + '% คำตอบจะเปลี่ยน ' : '') +
-        'ก่อนอนุมัติควรยืนยันสมมติฐานหลักด้วยข้อมูลจริง'],
+      'ถ้าเป็นไปตามแผน โครงการนี้' + (!soc ? (yesF ? 'คุ้มค่าทางการเงิน' : 'ยังไม่คุ้มค่าทางการเงิน') : yesF && yesE ? 'คุ้มค่าทั้งต่อผู้ลงทุนและต่อสังคม' : yesF ? 'คุ้มค่าต่อผู้ลงทุน แต่ยังไม่คุ้มค่าต่อสังคม' : yesE ? 'คุ้มค่าต่อสังคม แต่ยังไม่คุ้มค่าต่อผู้ลงทุน' : 'ยังไม่คุ้มค่าทั้งต่อผู้ลงทุนและต่อสังคม'),
+      'โครงการใช้เงินลงทุน **' + whole(r.capexTotal) + '** และดำเนินงาน ' + life + ' ปี' + (said.length ? ' ตัวเลขหลักที่แผนนี้ตั้งไว้คือ ' + said.map((t, n) => (!n ? '' : n === said.length - 1 ? ' และ' : ', ') + t).join('') : ''),
+      'ในมุมของผู้ลงทุน เมื่อคิดต้นทุนเงิน (WACC) ' + pct(all.rate) + ' ต่อปีแล้ว โครงการให้ ' + returns(all, all.rate, 'NPV', 'FIRR', 'ต้นทุนเงิน') + back(all.payback),
+      soc ? 'ในมุมของสังคม เมื่อนับผลประโยชน์ภายนอกซึ่งเริ่มที่ ' + big(soc.benefits.find((x) => x) || 0) + ' ในปีแรกเข้าไปด้วย และคิดลดที่ ' + pct(all.econRate / 100) + ' ต่อปี โครงการให้ ' + returns(soc, all.econRate / 100, 'ENPV', 'EIRR', 'เกณฑ์ทางสังคม') + back(E.payback(soc.flows)) : 'ส่วนมุมของสังคมยังไม่ได้วิเคราะห์ เพราะยังไม่ได้กรอกผลประโยชน์ต่อสังคม',
+      (first1 ? (good ? 'จุดที่เปราะที่สุด' + (eco ? 'ในมุมของสังคม' : 'ในมุมของผู้ลงทุน') + 'คือ' + short(first1.f) + ' หาก' + (first1.p > 0 ? 'เพิ่มขึ้น' : 'ลดลง') + 'เกิน **' + fmt(Math.abs(first1.p), 1) + '%** โครงการจะไม่คุ้มทันที ' : 'ทางที่เปลี่ยนน้อยที่สุดเพื่อให้คุ้ม' + (eco ? 'ในมุมของสังคม' : 'ในมุมของผู้ลงทุน') + 'คือ' + (first1.p > 0 ? 'เพิ่ม' : 'ลด') + short(first1.f) + ' **' + fmt(Math.abs(first1.p), 1) + '%** ') : '') + 'ผลทั้งหมดนี้ยังไม่รวมภาษีและดอกเบี้ย ก่อนอนุมัติจึงควรยืนยันตัวเลขหลักด้วยข้อมูลจริง',
     ];
-    $('prose').replaceChildren(...prose.map(([title, ...text]) => el('div', {}, el('h3', { textContent: title }), ...text.map((t) => el('p', { textContent: t })))));
+    const marked = (text) => text.split('**').map((x, n) => (n % 2 ? el('b', { textContent: x }) : x));
+    $('prose').replaceChildren(...prose.map((text) => el('p', {}, ...marked(text))));
     $('copyProse').onclick = async () => {
-      try { await navigator.clipboard.writeText([cur.name, ...prose.map(([title, ...text]) => title + '\n' + text.join('\n'))].join('\n\n')); say('คัดลอกบทสรุปแล้ว'); } catch (e) { say('เบราว์เซอร์ไม่อนุญาตให้คัดลอก'); }
+      try { await navigator.clipboard.writeText([cur.name, ...prose.map((text) => text.replace(/\*\*/g, ''))].join('\n\n')); say('คัดลอกบทสรุปแล้ว'); } catch (e) { say('เบราว์เซอร์ไม่อนุญาตให้คัดลอก'); }
     };
   }
 
@@ -660,7 +837,7 @@
     const says = $('trySays'), kind = eco ? 'คุ้มค่าต่อสังคม' : 'คุ้มลงทุนทางการเงิน', was = a && a.npv >= 0, is = b && b.npv >= 0;
     says.className = b && !is ? 'low' : ''; const verdict = !fresh ? 'แก้ตัวเลขช่องใดก็ได้ แล้วดูผลใหม่เทียบกับผลเดิม' : !b ? 'คำนวณไม่ได้ด้วยตัวเลขชุดนี้' : is ? (was ? 'ถ้าเปลี่ยนแบบนี้ ยัง' : 'ถ้าเปลี่ยนแบบนี้ จะ') + kind : 'ถ้าเปลี่ยนแบบนี้ จะไม่' + kind;
     if (!says.firstChild) says.innerHTML = '<svg class="pal" aria-hidden="true"><use/></svg><span></span>';
-    says.querySelector('use').setAttribute('href', (b || a) && (b || a).npv >= 0 ? '#palGood' : '#palWorry'); says.lastChild.textContent = verdict;
+    setFace(says.querySelector('use'), (b || a) && (b || a).npv >= 0 ? 'palGood' : 'palWorry'); says.lastChild.textContent = verdict;
   }
   // Worked out without being asked: how far each variable goes, alone, before the answer turns. The value shown is rounded to the far side, so trying it really does turn it.
   let flipKey = '';
@@ -688,6 +865,8 @@
         } }))); }));
     $('flipRest').textContent = rest.length ? 'เปลี่ยนตัวเดียวแล้วผลไม่พลิก: ' + rest.map((x) => short(x.f)).join(', ') : '';
   }
+  $('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  addEventListener('resize', sizeName);
   $('rename').addEventListener('click', () => { $('name').focus(); $('name').select(); });
   $('tryFields').addEventListener('input', (e) => {
     const f = model.factors.find((x) => x.key === e.target.dataset.key), ok = f && setValue(f, e.target.value);
@@ -911,7 +1090,7 @@
   function mark(f, message) {
     const h = f.parentElement.querySelector('.hint');
     h.textContent = message; h.className = message ? 'hint err' : 'hint';
-    f.setAttribute('aria-invalid', String(!!message));
+    f.setAttribute('aria-invalid', String(!!message)); tie(f, h);
   }
   $('fNew').onsubmit = (e) => {
     e.preventDefault();
@@ -968,6 +1147,7 @@
       const groups = [...document.querySelectorAll('#panes>section')], now = groups.find((s) => s.contains(target || at)) || groups[0];
       groups.forEach((s) => { s.hidden = s !== now; });
       document.querySelectorAll('#jump a').forEach((a) => (a.hash === '#' + now.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+      const tab = $('jump').querySelector('[aria-current]'); $('jump').scrollLeft = tab.offsetLeft - $('jump').offsetLeft - 40; // on a phone the groups are a row that scrolls
       if (!target && at && at.id !== 'notes') { target = null; scrollTo(0, 0); return; }
     }
     if (target) for (let d = target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
@@ -1099,6 +1279,7 @@
   const LOCAL = 'feas:projects';
   function say(text, action, run) {
     $('statusText').textContent = text;
+    $('status').classList.toggle('rest', !action && (text === savedNote || text === 'กำลังบันทึก…')); // a phone shows only news
     $('retry').hidden = !action;
     if (action) { $('retry').textContent = action; $('retry').onclick = run; }
   }
