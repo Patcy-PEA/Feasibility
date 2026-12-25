@@ -1,19 +1,17 @@
 /* Installing the site as an app, and saying so when there is no connection. */
 (() => {
   'use strict';
-  const $ = (id) => document.getElementById(id), KEY = 'feas:install', ua = navigator.userAgent;
+  const $ = (id) => document.getElementById(id), ua = navigator.userAgent;
   if ('serviceWorker' in navigator && window.isSecureContext) addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
 
   const shell = matchMedia('(display-mode: standalone)');
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const inside = /\bLine\/|FBAN|FBAV|Instagram/.test(ua); // these open links in a browser of their own that cannot install
   let ask = null, done = false;
-  const seen = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
 
   function draw() {
     const app = done || shell.matches || navigator.standalone === true;
-    $('appSet').hidden = app;
-    $('appCard').hidden = app || !!seen() || !(ask || ios || android);
+    $('appCard').hidden = app;
   }
   const STEPS = {
     inside: ['เปิดในเบราว์เซอร์ก่อน', ['ตอนนี้เปิดอยู่ในแอปแชตหรือโซเชียล ซึ่งติดตั้งไม่ได้', `กดเมนูของหน้านี้ แล้วเลือกเปิดใน ${ios ? 'Safari' : 'Chrome'}`, 'กด “ติดตั้ง” อีกครั้ง']],
@@ -33,8 +31,7 @@
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; draw(); });
   addEventListener('appinstalled', () => { done = true; ask = null; draw(); });
   shell.addEventListener('change', draw);
-  $('appGo').onclick = $('appMenu').onclick = install;
-  $('appNo').onclick = () => { try { localStorage.setItem(KEY, 'no'); } catch (e) { /* only hides it for now */ } $('appCard').hidden = true; };
+  $('appGo').onclick = install;
 
   const net = () => { $('offline').hidden = navigator.onLine; };
   addEventListener('online', net); addEventListener('offline', net);

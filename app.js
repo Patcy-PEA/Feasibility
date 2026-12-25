@@ -66,7 +66,7 @@
   }
   // A field worked out from assumptions is shown in words; the formula itself waits behind "แก้สูตร".
   const usedIn = (text) => [...new Set(String(text == null ? '' : text).match(/[\p{L}_][\p{L}\p{M}\p{N}_]*/gu) || [])].map((w) => cur.vars.find((v) => v.key === w)).filter(Boolean);
-  const inWords = (text) => String(text).replace(/[\p{L}_][\p{L}\p{M}\p{N}_]*/gu, (w) => { const v = cur.vars.find((x) => x.key === w); return v ? String(v.label || w).replace(/\s*\([^)]*\)/g, '') : w; })
+  const inWords = (text) => String(text).replace(/[\p{L}_][\p{L}\p{M}\p{N}_]*/gu, (w) => { const v = cur.vars.find((x) => x.key === w); return v ? String(v.label || w).replace(/\s*\((?!Peak และ)[^)]*\)/g, '') : w; })
     .replace(/\s*([*/+])\s*/g, (m, o) => ' ' + { '*': '×', '/': '÷', '+': '+' }[o] + ' ').replace(/\s*-\s*/g, ' − ').trim();
   const raw = new Set(); // items whose formulas are open for editing
   function reads(box, label, f, width) {
@@ -157,9 +157,10 @@
     const vars = keys.map((k) => cur.vars.find((v) => v.key === k)).filter(Boolean), own = vars.flatMap((v) => v.refs || []), seen = new Set(own.map((s) => s.url).filter(Boolean));
     return [...own.map(sourceLine), ...vars.filter((v) => REFS[v.key] && !seen.has(REFS[v.key][0]) && seen.add(REFS[v.key][0])).map((v) => refLink(v.key))];
   }
-  function sourceButton(v) {
-    const n = (v.refs || []).length, bare = !n && !REFS[v.key] && !ECON[v.id], b = el('button', { type: 'button', className: 'src-open' + (bare ? ' none' : '') }), text = n ? 'แหล่งอ้างอิง (' + n + ')' : ECON[v.id] ? 'เปลี่ยนหรือเพิ่มแหล่งอ้างอิง' : REFS[v.key] ? 'ดูแหล่งอ้างอิง' : 'แนบแหล่งอ้างอิง';
+  function sourceButton(v, words) { // words: say it in full instead of the paperclip
+    const n = (v.refs || []).length, bare = !words && !n && !REFS[v.key] && !ECON[v.id], pen = !words && (n || ECON[v.id]), b = el('button', { type: 'button', className: 'src-open' + (bare ? ' none' : pen ? ' pen' : '') }), text = pen ? 'เปลี่ยนหรือเพิ่มแหล่งอ้างอิง' : n ? 'แหล่งอ้างอิง (' + n + ')' : ECON[v.id] ? 'ดูแหล่งอ้างอิง' : REFS[v.key] ? 'ดูแหล่งอ้างอิง' : 'แนบแหล่งอ้างอิง';
     if (bare) { b.title = text; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11l-8.500 8.500a5 5 0 0 1-7-7L13 4a3.500 3.500 0 0 1 5 5l-8.500 8.500a1.800 1.800 0 0 1-2.500-2.500L14.500 7.500"/></svg>'; } else b.textContent = text;
+    if (pen) { b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg>'; b.title = text; }   // the sources are already listed beside it
     b.dataset.src = v.id; b.setAttribute('aria-label', text + ' ของ ' + v.label);
     b.onclick = () => openSources(v.id);
     return b;
@@ -226,6 +227,8 @@
       el('footer', {}, formulaButton(item), removeButton(g, item)));
   }
 
+  // Harms to society are benefit lines with side 'loss'. Once there is one, every total is named as a net figure.
+  const harms = () => (cur.benefits || []).filter((l) => l.side === 'loss'), socName = () => (harms().length ? 'ผลต่อสังคมสุทธิ' : 'ประโยชน์ต่อสังคม');
   const econ = (k) => { const v = (cur.econ || {})[k]; return v == null ? { rate: '7', scf: '0.7' }[k] : v; };
   // Browsers without field-sizing get the name's height, and its full width, from here.
   function sizeName() {
@@ -241,7 +244,7 @@
     $('f-econ.scf').value = econ('scf');
     ['rate', 'scf'].forEach((k) => { const v = econItem('econ.' + k); $('src-' + k).replaceChildren(...(v.refs ? v.refs.map(noted) : [refLink(v.key)]), sourceButton(v)); });
     $('vars').replaceChildren(...varSets().map(([title, list]) => el('div', { className: 'set-of' }, el('h3', { textContent: title }), el('div', { className: 'cells' }, ...list.map(varCell)))));
-    ['capex', 'revenue', 'opex', 'benefits'].forEach((g) => $(g).replaceChildren(...(cur[g] || []).map((item) => lineItem(g, item))));
+    ['capex', 'revenue', 'opex', 'benefits'].forEach((g) => $(g).replaceChildren(...(cur[g] || []).filter((item) => item.side !== 'loss').map((item) => lineItem(g, item)))); $('losses').replaceChildren(...harms().map((item) => lineItem('benefits', item)));
   }
 
   $('names').onclick = () => {
@@ -255,11 +258,12 @@
     capex: () => ({ name: 'เงินลงทุนใหม่', amount: '0', year: '0' }),
     revenue: () => ({ name: 'รายได้ใหม่', mode: 'unit', qty: '0', qtyUnit: 'หน่วย/ปี', qtyGrowth: '0', price: '0', priceGrowth: '0', start: '', end: '' }),
     benefits: () => ({ name: 'ผลประโยชน์ใหม่', mode: 'fixed', price: '0', priceGrowth: '0', start: '', end: '' }),
+    losses: () => ({ name: 'ผลเสียใหม่', side: 'loss', mode: 'fixed', price: '0', priceGrowth: '0', start: '', end: '' }),
     opex: () => ({ name: 'ค่าใช้จ่ายใหม่', mode: 'fixed', price: '0', priceGrowth: '0', start: '', end: '' }),
   };
   document.querySelectorAll('[data-add]').forEach((b) => {
     b.onclick = () => {
-      const g = b.dataset.add, item = Object.assign({ id: newId() }, BLANK[g]());
+      const g = b.dataset.add === 'losses' ? 'benefits' : b.dataset.add, item = Object.assign({ id: newId() }, BLANK[b.dataset.add]());
       while (g === 'vars' && cur.vars.some((v) => v.key === item.key)) item.key += '_';
       (cur[g] = cur[g] || []).push(item);
       opened.add(item.id);
@@ -339,6 +343,9 @@
     eco: () => eco,
     project: () => cur, result: () => result, unit: () => unit,
     span: (f, k) => { const a = amount(f, 1); return a && 'จาก ' + a + ' เป็น ' + amount(f, k) + amountUnit(f); },
+    about: (f) => about(f),
+    // Saved values are back in the boxes at the top: go there and say so.
+    goTry: (c) => { const field = c && $('tray').querySelector('[data-key="' + c.key + '"]') || $('tray'); field.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }); if (field.focus && matchMedia('(pointer:fine)').matches) field.focus({ preventScroll: true }); say('ใส่ค่าที่บันทึกไว้ในช่อง "ค่าใหม่" แล้ว ปรับต่อได้ แผนจริงไม่ถูกแก้'); },
     typed: () => saveSoon(), commit: () => { commit(); refresh(); }, say: (t) => say(t),
   });
 
@@ -381,6 +388,7 @@
   // The two cases side by side, then every assumption they share. All figures come from the open project.
   function drawCompare(r) {
     const run = r.ok && (cur.benefits || []).length ? model.engine.run(model.base, []).result : null, e = run && run.econ;
+    drawIrrs(r, run, e); drawAdds(r, run, e);
     $('compare').hidden = !e; if (!e) return;
     const big1 = (v) => { const b = model.base['vars:' + v.id], n = b == null ? NaN : b; return /^บาท/.test(v.unit || '') && Math.abs(n) >= 1e6 ? plain(n / 1e6) + ' ล้าน' + v.unit : (isFinite(n) ? plain(n) : v.value) + (v.pct ? '%' : v.unit ? ' ' + v.unit : ''); };
     const sets = varSets(), social = 'ผลประโยชน์ทางเศรษฐกิจ', pair = (a, b, help) => el('div', {}, el('dt', {}, a, help ? el('small', { textContent: help }) : ''), el('dd', { textContent: b }));
@@ -395,11 +403,39 @@
     $('duo').replaceChildren(
       card('fin', 'การเงิน', 'โครงการได้เงินคืนคุ้มไหม', r, 'NPV', 'FIRR', r.discountRate, [['ผลตอบแทนที่นับ', 'รายได้ของโครงการ']], files[0]),
       card('soc', 'เศรษฐศาสตร์', 'สังคมได้ประโยชน์คุ้มไหม', { npv: e.npv, irr: e.irr, payback: E.payback(e.flows) }, 'ENPV', 'EIRR', run.econRate / 100,
-        [['ผลตอบแทนที่นับ', 'รายได้ของโครงการ และ' + cur.benefits.map((l) => l.name).join(' ')], ...sets.filter(([k]) => k === social).flatMap(([, l]) => l).map((v) => [v.label.replace(/\s*\([^)]*\)/g, ''), big1(v)])], files[1]));
+        [['ผลตอบแทนที่นับ', 'รายได้ของโครงการ' + cur.benefits.filter((l) => l.side !== 'loss').map((l) => ' และ' + l.name).join('')], ...(harms().length ? [['ผลเสียที่หัก', harms().map((l) => l.name).join(', ')]] : []), ...sets.filter(([k]) => k === social).flatMap(([, l]) => l).map((v) => [v.label.replace(/\s*\((?!Peak และ)[^)]*\)/g, ''), big1(v)])], files[1]));
     $('same').replaceChildren(...[['โครงการ', [['อายุโครงการ', cur.years + ' ปี']]], ...sets.filter(([k]) => k !== social).map(([k, l]) => [k, l.map((v) => [v.label, big1(v), /O&M/.test(v.label) && VAR_HELP[v.key]])])]
       .map(([k, l]) => el('section', {}, el('h4', { textContent: k }), el('dl', {}, ...l.map((y) => pair(...y))))));
   }
 
+  // What FIRR and EIRR each ask, what goes into them, and the rate each has to beat, in this project's own numbers.
+  function drawIrrs(r, run, e) {
+    const gains = (cur.benefits || []).filter((l) => l.side !== 'loss').map((l) => l.name), bad = harms().map((l) => l.name);
+    const say = (x, rate) => (!x || x.irr == null ? 'หาค่าไม่ได้' : pct(x.irr) + (x.npv >= 0 ? ' คุ้ม' : ' ไม่คุ้ม'));
+    const row = (a, ...b) => el('div', {}, el('dt', { textContent: a }), el('dd', {}, ...b));
+    const sum = (list) => list.map(([sign, text]) => el('span', { className: sign === '−' ? 'out' : 'in' }, el('i', { textContent: sign }), text));
+    const money1 = [['+', 'รายได้'], ['−', 'เงินลงทุน'], ['−', 'ค่าใช้จ่าย']];
+    $('irrs').replaceChildren(
+      el('section', {}, el('h3', {}, 'FIRR ', el('small', { textContent: 'ด้านการเงิน' })), el('dl', {}, row('ดูว่า', 'เจ้าของโครงการได้เงินคืนคุ้มไหม'), row('คิดจาก', ...sum(money1)), row('ต้องไม่ต่ำกว่า', 'ต้นทุนเงิน (WACC) ' + pct(r.discountRate)), row('โครงการนี้ได้', el('b', { textContent: r.ok ? say(r) : '–' })))),
+      el('section', {}, el('h3', {}, 'EIRR ', el('small', { textContent: 'ด้านเศรษฐศาสตร์' })), el('dl', {}, row('ดูว่า', 'สังคมได้ประโยชน์คุ้มไหม'), row('คิดจาก', ...sum([...money1, ['+', gains.length ? gains.join(', ') : 'ผลประโยชน์ต่อสังคม'], ['−', bad.length ? bad.join(', ') : 'ผลเสียต่อสังคม (ถ้ามี)']])), row('ต้องไม่ต่ำกว่า', 'อัตราคิดลดทางสังคม ' + (run ? pct(run.econRate / 100) : plain(+econ('rate')) + '%')), row('โครงการนี้ได้', e ? el('b', { textContent: say(e) }) : 'ยังไม่ได้ใส่ผลประโยชน์ต่อสังคม'))));
+  }
+  // In the economic view: what this case counts on top of the money, with its sign and size, and what else could be counted.
+  function drawAdds(r, run, e) {
+    $('adds').hidden = !(eco && e); if ($('adds').hidden) return;
+    const lines = FeasSens.benefits(cur).lines, scope = run.scope || r.scope || {};
+    const line = (l) => {
+      const v = lines[l.id] || [], t = v.findIndex((x) => x), loss = l.side === 'loss'; let up = 0;
+      try { up = String(l.priceGrowth || '').trim() ? E.rate(l.priceGrowth, scope) : 0; } catch (x) { /* the input page already says what is wrong */ }
+      return el('li', { className: loss ? 'out' : 'in' }, el('i', { textContent: loss ? '−' : '+' }), el('div', {}, el('b', { textContent: l.name || 'ไม่มีชื่อ' }),
+        el('span', { textContent: t < 0 ? 'ยังไม่มียอด' : money(Math.abs(v[t])) + ' ' + unit.name + ' ในปีที่ ' + t + (up ? ' แล้ว' + (up > 0 ? 'เพิ่ม' : 'ลด') + 'ปีละ ' + plain(+(Math.abs(up) * 100).toFixed(2)) + '%' : '') })));
+    };
+    const good = cur.benefits.filter((l) => l.side !== 'loss'), bad = harms(), none = (sign, text) => el('li', { className: 'none' }, el('i', { textContent: sign }), el('div', {}, el('span', { textContent: text })));
+    $('addsNow').replaceChildren(...(good.length ? good.map(line) : [none('+', 'ยังไม่ได้ใส่ผลดีต่อสังคม')]), ...(bad.length ? bad.map(line) : [none('−', 'ยังไม่ได้ใส่ผลเสียต่อสังคม')]));
+    // The same sum in one line beside the name of the view.
+    const names = (list) => list.map((l) => l.name || 'ไม่มีชื่อ').join(' + ');
+    $('lensText').textContent = 'ดูว่าคุ้มต่อสังคมไหม คิดเหมือนด้านการเงิน' + (good.length ? ' + ' + names(good) : '') + bad.map((l) => ' − ' + (l.name || 'ไม่มีชื่อ')).join('');
+    $('addsRate').textContent = 'และคิดลดที่ ' + pct(run.econRate / 100) + ' แทน ' + pct(r.discountRate);
+  }
   const VAR_HELP = {
     om_rate: 'O&M คือค่าดำเนินงานและบำรุงรักษา (Operation & Maintenance) เช่น ค่าตรวจเช็คและซ่อมเครื่องชาร์จ',
     om_growth: 'เผื่อค่าแรงและค่าอะไหล่ที่แพงขึ้น คิดเพิ่มจากปีก่อนหน้า',
@@ -476,6 +512,16 @@
     });
   }
 
+  // The assumptions behind the numbers a line shows, by the names used in the assumptions group.
+  function basisOf(item) {
+    const sold = item.mode === 'link' ? cur.revenue.find((x) => x.id === item.linkId) : null;
+    const days = item.mode === 'unit' ? usedIn(item.qty).filter((v) => /^(workdays|holidays|peak_share)$/.test(v.key)) : [];
+    return [...new Set([...days, ...usedIn(item.price), ...usedIn(item.mode === 'unit' ? item.qtyGrowth : sold ? sold.qtyGrowth : ''), ...usedIn(item.priceGrowth)])];
+  }
+  const basisRow = (v, s) => {
+    const n = s[v.key], value = !Number.isFinite(n) ? '' : v.pct ? plain(+(n * 100).toFixed(4)) + '%' : plain(n) + (v.unit ? ' ' + v.unit : '');
+    return el('span', { textContent: (v.label || v.key) + ' ' + value });
+  };
   // Under each income and cost: when it happens and what its first year is worked out from.
   function termsOf(item, r) {
     const line = r.ok && r.lines.find((x) => x.id === item.id), t = line ? line.values.findIndex((x) => x) : -1;
@@ -504,10 +550,16 @@
     document.querySelectorAll('[data-terms]').forEach((n) => {
       const g = ['revenue', 'opex'].find((k) => cur[k].some((x) => x.id === n.dataset.terms)); let rows = [];
       if (g) try { rows = termsOf(cur[g].find((x) => x.id === n.dataset.terms), r); } catch (e) { /* the engine already reports it */ }
-      n.replaceChildren(...rows.map(([label, text]) => el('span', {}, el('span', { textContent: label + ' ' }), el('span', { textContent: text }))));
+      const item = g && cur[g].find((x) => x.id === n.dataset.terms), basis = rows.length ? basisOf(item) : [];
+      n.replaceChildren(...rows.map(([label, text]) => el('span', {}, el('span', { textContent: label + ' ' }), el('span', { textContent: text }))),
+        ...(basis.length ? [el('span', {}, el('span', { textContent: 'สมมติฐานที่ใช้ ' }), el('span', { className: 'bases' }, ...basis.map((v) => basisRow(v, r.scope || {}))))] : []));
     });
     document.querySelectorAll('[data-name-of]').forEach((n) => { const x = ['vars', 'capex', 'revenue', 'opex', 'benefits'].flatMap((g) => cur[g] || []).find((y) => y.id === n.dataset.nameOf); if (x) n.textContent = x.label || x.name || 'ไม่มีชื่อ'; });
-    document.querySelectorAll('#jump a').forEach((a) => a.classList.toggle('bad', !!$(a.hash.slice(1)).querySelector('[aria-invalid=true]')));
+    document.querySelectorAll('#jump a').forEach((a) => {
+      const s = $(a.hash.slice(1)), bad = !!s.querySelector('[aria-invalid=true]'), pal = s.querySelector('.helper');
+      a.classList.toggle('bad', bad);
+      if (pal) { pal.querySelector('use').setAttribute('href', bad ? '#palWorry' : '#palGood'); pal.querySelector('span').hidden = !bad; }
+    });
     document.querySelectorAll('[data-total]').forEach((n) => {
       const l = r.ok && r.lines.find((x) => x.id === n.dataset.total), values = l ? l.values : gains[n.dataset.total];
       if (!values) { n.textContent = ''; return; }
@@ -519,7 +571,7 @@
       $(id).textContent = r.ok ? 'รวมตลอดโครงการ ' + money(sum(r[k])) + ' ' + unit.name : '';
     });
     const all = Object.values(gains);
-    $('tBenefits').textContent = all.length ? 'รวมตลอดโครงการ ' + money(sum(all.map(sum))) + ' ' + unit.name : '';
+    $('tBenefits').textContent = all.length ? (harms().length ? 'สุทธิตลอดโครงการ ' : 'รวมตลอดโครงการ ') + money(sum(all.map(sum))) + ' ' + unit.name : '';
   }
 
   function tableRows(r) {
@@ -529,7 +581,7 @@
       ...of('revenue').map((l) => [l.name, l.values]), ['รวมรายได้', r.revenue, 1],
       ...of('opex').map((l) => [l.name, neg(l.values)]), ['รวมค่าใช้จ่าย', neg(r.opex), 1],
       ['EBITDA', r.revenue.map((x, t) => x - r.opex[t]), 1],
-      ['เงินลงทุน', neg(r.capex)], ...of('benefit').map((l) => [l.name, l.values]), ...(r.benefits ? [['รวมผลประโยชน์ทางเศรษฐกิจ', r.benefits, 1]] : []), [r.benefits ? 'กระแสเงินสดสุทธิ รวมผลประโยชน์' : 'กระแสเงินสดสุทธิ', r.net, 1], ['กระแสเงินสดสะสม', r.cumulative],
+      ['เงินลงทุน', neg(r.capex)], ...of('benefit').map((l) => [l.name, l.values]), ...(r.benefits ? [[harms().length ? 'รวมผลต่อสังคมสุทธิ' : 'รวมผลประโยชน์ทางเศรษฐกิจ', r.benefits, 1]] : []), [r.benefits ? 'กระแสเงินสดสุทธิ รวมผล' + (harms().length ? 'ต่อสังคม' : 'ประโยชน์') : 'กระแสเงินสดสุทธิ', r.net, 1], ['กระแสเงินสดสะสม', r.cumulative],
       ['ตัวคูณคิดลด', r.discountFactor, 0, 1], ['มูลค่าปัจจุบัน', r.pv], ['มูลค่าปัจจุบันสะสม', r.cumulativePv, 1],
     ];
   }
@@ -591,6 +643,11 @@
     if (f.parts) { const l = f.parts.map((x) => model.base[x] * k); return f.key === 'group:cost' ? say(l.reduce((a, b) => a + b, 0)) : l.map(say).join(' และ '); }
     return /^(line|econ:scf|delay)/.test(f.key) || !model.base[f.key] ? '' : say(toShow(f, model.base[f.key] * k));
   };
+  // One small line under a name in the lists: what it is, and what the plan uses.
+  const MEANS = { hubs: 'สถานีที่จะเปิดทั้งหมด', chargers: 'แต่ละ Hub มีเครื่องชาร์จกี่เครื่อง', hours: 'รถหนึ่งคันชาร์จนานเท่าไร', kWh: 'รถหนึ่งคันชาร์จไฟเท่าไร', UR_max: 'เครื่องชาร์จถูกใช้งานได้มากที่สุดเท่าไร',
+    workdays: 'จันทร์ถึงศุกร์ ไม่นับวันหยุดราชการ', holidays: 'เสาร์ อาทิตย์ และวันหยุดราชการ', ev_growth: 'รถมาชาร์จมากขึ้นปีละเท่าไร' };
+  const about = (f) => { const v = varOf(f), a = amount(f, 1); return a || (v && MEANS[v.key]) ? el('small', {}, ((v && MEANS[v.key]) || '') + ' ', el('span', { className: 'whole', textContent: a && 'ตามแผน ' + a + amountUnit(f) })) : ''; };
+  const listed = (f, name) => { const t = about(f); return el('option', { value: f.key }, el('span', {}, name + ' ', t)); };
   const amountUnit = (f) => { const u = f.parts ? model.factors.find((x) => x.key === f.parts[0]).unit : unitOfRow(f); return (u === '%' ? '%' : ' ' + u) + (/^scale:(revenue|opex)$/.test(f.key) ? ' (ปีแรก)' : ''); };
   function typedValue(f, text) {
     const typed = Number(String(text).replace(/[,%\s]/g, '').replace('−', '-')), blank = !String(text).trim(), whole = total(f) ? money2(total(f)) : 0;
@@ -606,16 +663,18 @@
     return f.max == null ? (f.min ? 'ต้องไม่น้อยกว่า ' + plain(f.min) : 'ต้องไม่ติดลบ') : 'กรอกได้ตั้งแต่ ' + plain(f.min) + ' ถึง ' + plain(f.max);
   }
   // A variable at k times its plan, rounded the same way wherever a limit is shown.
-  const near = (v) => { const a = Math.abs(v); return a >= 100 ? fmt(v, 0) : a >= 10 ? fmt(v, 1) : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: a >= 1 ? 2 : 3 }); };
-  const atShare = (f, k) => { if (!grouped(f)) return near(toShow(f, model.base[f.key] * k)); const l = f.parts.map((x) => model.base[x] * k); return f.key === 'group:cost' ? near(l.reduce((s, x) => s + x, 0)) : l.map(near).join(' และ '); };
+  // way: 1 rounds up, -1 rounds down, so a limit is never printed on the wrong side of the point where the answer turns.
+  const near = (v, way) => { const a = Math.abs(v), k = a >= 100 ? 1 : a >= 10 ? 10 : a >= 1 ? 100 : 1000; if (way) v = (way > 0 ? Math.ceil(v * k - 1e-7) : Math.floor(v * k + 1e-7)) / k; return a >= 100 ? fmt(v, 0) : a >= 10 ? fmt(v, 1) : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: a >= 1 ? 2 : 3 }); };
+  const atShare = (f, k, way) => { if (!grouped(f)) return near(toShow(f, model.base[f.key] * k), way); const l = f.parts.map((x) => model.base[x] * k); return f.key === 'group:cost' ? near(l.reduce((s, x) => s + x, 0), way) : l.map((x) => near(x, way)).join(' และ '); };
   function setValue(f, text) {
     const x = typedValue(f, text);
     if (whyNot(f, text)) return false;
     if (!cur.sens) cur.sens = FeasSens.defaults(model);
     const list = cur.sens.changes, c = list.find((q) => q.key === f.key) || list[list.push({ key: f.key }) - 1];
-    if (f.modes.includes('set')) Object.assign(c, { mode: 'set', value: x }); else Object.assign(c, { mode: 'pct', value: +(x / model.base[f.key] * 100 - 100).toFixed(9) });
+    Object.assign(c, changeTo(f, x));
     return true;
   }
+  const changeTo = (f, x) => (f.modes.includes('set') ? { mode: 'set', value: x } : { mode: 'pct', value: +(x / model.base[f.key] * 100 - 100).toFixed(9) });
   const isNew = () => changesNow().some((c) => c.item || (model.base[c.key] !== undefined && value(c.key) !== model.base[c.key]));
 
   function drawOverview() {
@@ -633,14 +692,14 @@
         const field = el('input', { id: 't-' + i, inputMode: 'decimal', autocomplete: 'off' });
         field.setAttribute('aria-label', 'ค่าใหม่ของ ' + nameOfRow(f)); field.dataset.key = f.key;
         const head = headOf(f), top = !i || headOf(rows[i - 1]) !== head ? [el('tr', { className: 'head2' }, el('th', { colSpan: 4, scope: 'colgroup', textContent: HEADS[head] }))] : [];
-        return [...top, el('tr', {}, el('td', {}, el('span', { textContent: nameOfRow(f) }), f.parts ? el('small', { className: 'joint', textContent: (f.key === 'group:price' ? 'ปรับราคา ' : 'ปรับ ') + f.parts.map((k) => nameOfRow(model.factors.find((x) => x.key === k)).replace(/\s*\([^)]*\)/g, '').replace(/^ราคาขาย(ช่วง)?\s*/, '')).join(' และ ') + ' พร้อมกัน เช่น -5 คือลด 5%' }) : '', el('span', { className: 'mu', textContent: unitOfRow(f) }), varOf(f) ? sourceButton(varOf(f)) : '', el('span', { className: 'hint' })), el('td'), el('td', {}, field), el('td', { className: 'u', textContent: unitOfRow(f) }))];
+        return [...top, el('tr', {}, el('td', {}, el('span', { textContent: nameOfRow(f) }), f.parts ? el('small', { className: 'joint', textContent: (f.key === 'group:price' ? 'ปรับราคา ' : 'ปรับ ') + f.parts.map((k) => nameOfRow(model.factors.find((x) => x.key === k)).replace(/\s*\((?!Peak และ)[^)]*\)/g, '').replace(/^ราคาขาย(ช่วง)?\s*/, '')).join(' และ ') + ' พร้อมกัน เช่น -5 คือลด 5%' }) : '', varOf(f) ? sourceButton(varOf(f), true) : '', el('span', { className: 'hint' })), el('td'), el('td', {}, field), el('td', { className: 'u', textContent: unitOfRow(f) }))];
       }), ...items.map((c) => el('tr', { className: 'new' }, el('td', { textContent: 'รายการพิเศษ: ' + (c.name || '') }), el('td'), el('td', {}, el('button', { className: 'quiet', textContent: 'ลบ', onclick: () => { cur.sens.changes = cur.sens.changes.filter((x) => x !== c); commit(); refresh(); } })), el('td'))));
-      const used = rows.map((f) => f.key), group = (label, test) => { const l = model.factors.filter((f) => test(f) && !used.includes(f.key)); return l.length ? [Object.assign(el('optgroup', {}, ...l.map((f) => el('option', { value: f.key, textContent: nameOfRow(f) }))), { label })] : []; };
-      $('trayAdd').replaceChildren(el('option', { value: '', textContent: '+ เพิ่มตัวแปรอื่น' }), ...group('ตัวแปร', (f) => f.group === 'vars'), ...group('ยอดรวม', (f) => f.group === 'scale'), ...group('เวลา', (f) => f.group === 'other'), ...group('เศรษฐกิจ (EIRR)', (f) => /^econ:/.test(f.key)));
+      const used = rows.map((f) => f.key), named = rows.map(nameOfRow), group = (label, test) => { const l = model.factors.filter((f) => test(f) && !used.includes(f.key) && !named.includes(nameOfRow(f))); return l.length ? [Object.assign(el('optgroup', {}, ...l.map((f) => listed(f, nameOfRow(f)))), { label })] : []; };
+      $('trayAdd').replaceChildren(el('option', { value: '', textContent: '+ เพิ่มตัวแปรอื่น', hidden: true }), ...group('ตัวแปร', (f) => f.group === 'vars'), ...group('ยอดรวม', (f) => f.group === 'scale'), ...group('เวลา', (f) => f.group === 'other'), ...group('เศรษฐศาสตร์ (EIRR)', (f) => /^econ:/.test(f.key)));
     }
     rows.forEach((f, i) => {
       const field = $('t-' + i), tr = field.closest('tr'), now = value(f.key);
-      tr.cells[1].textContent = plain(+toShow(f, model.base[f.key]).toFixed(4));
+      tr.cells[1].replaceChildren(plain(+toShow(f, model.base[f.key]).toFixed(4)), el('span', { className: 'mu', textContent: (unitOfRow(f) === '%' ? '\u00a0' : ' ') + unitOfRow(f) }));
       if (document.activeElement !== field || !tr.classList.contains('typing')) { field.value = plain(+toShow(f, now).toFixed(4)); mark2(tr, field, ''); }
       tr.classList.toggle('new', now !== model.base[f.key]);
     });
@@ -696,11 +755,15 @@
   }
   function drawAdvice(r, a) {
     $('advice').hidden = !a; if (!a) return;
-    $('adviceCount').textContent = 'ดูความเสี่ยงทั้ง ' + a.risks.length + ' เรื่อง' + (a.gain ? ' และทางเลือกที่ช่วยลดค่าไฟ' : ' พร้อมเหตุผลและตัวเลข');
+    $('adviceCount').textContent = 'ดูทั้ง ' + a.risks.length + ' เรื่อง ว่าแต่ละเรื่องเสียเงินเท่าไร' + (a.gain ? ' และวิธีลดค่าไฟ' : '');
     const NPV = eco ? 'ENPV' : 'NPV', link = (text, href) => el('a', { textContent: text, href, target: '_blank', rel: 'noopener noreferrer' }), d = (x) => (x < r.npv ? 'ลดลง ' : 'เพิ่มขึ้น ') + money(Math.abs(x - r.npv));
-    $('adviceLead').replaceChildren(el('b', { textContent: 'เรื่องแรกที่ต้องพิสูจน์คืออัตราการใช้งาน (UR)' }),
-      el('p', {}, 'แผนเริ่มที่ ' + fmt(a.ur0 * 100, 1) + '%' + (a.ur > a.ur0 + 1e-9 ? ' แล้วโตจนถึง ' + fmt(a.ur * 100, 1) + '%' + ' ในปีที่ ' + a.n : ' ตลอดโครงการ') + ' เท่ากับแต่ละเครื่องต้องชาร์จรถวันละ ' + fmt(a.ur * 24, 1) + ' ชั่วโมง' + (a.ur > a.ur0 + 1e-9 ? 'ในปีสุดท้าย' : '') + (a.ur0 > 0.17 ? ' เทียบกับเครื่องชาร์จเร็วสาธารณะในสหรัฐฯ ที่ใช้งานเฉลี่ยราว 16% ในปี 2025 ตลาดไทยอาจต่างจากนี้ จึงควรใช้ข้อมูลจริงของสถานีที่เปิดอยู่มายืนยันก่อนข้ออื่น ' : ' ควรใช้ข้อมูลจริงของสถานีที่เปิดอยู่มายืนยันก่อนข้ออื่น '),
-        ...(a.ur0 > 0.17 ? [link('ที่มา: Paren ผ่าน EVChargingStations', 'https://evchargingstations.com/chargingnews/parens-2025-state-of-the-us-dc-fast-charging-industry-report/')] : [])));
+    const US = 0.16, busy = a.ur0 > 0.17, grows = a.ur > a.ur0 + 1e-9, hours = (u) => fmt(u * 24, 1) + ' ชั่วโมง';
+    const cell = (label, u) => el('div', {}, el('dt', { textContent: label }), el('dd', {}, 'วันละ ' + hours(u), el('small', { textContent: 'UR ' + fmt(u * 100, u === US ? 0 : 1) + '%' })));
+    $('adviceLead').replaceChildren(el('b', { textContent: 'เช็คข้อนี้ก่อน: จะมีรถมาชาร์จมากพอตามแผนไหม' }),
+      el('p', { textContent: 'แผนให้เครื่องชาร์จแต่ละเครื่องมีรถชาร์จอยู่นานเท่านี้' }),
+      el('dl', {}, cell(grows ? 'ปีแรก' : 'ทุกปี', a.ur0), ...(grows ? [cell('ปีที่ ' + a.n, a.ur)] : []), ...(busy ? [cell('เฉลี่ยในสหรัฐฯ ปี 2025', US)] : [])),
+      el('p', {}, busy ? 'แผนสูงกว่าค่าเฉลี่ยของเครื่องชาร์จเร็วสาธารณะในสหรัฐฯ ราว ' + fmt(a.ur0 / US, 1) + ' เท่าตั้งแต่ปีแรก ไทยอาจต่างออกไป ให้ดูข้อมูลจริงของสถานีที่เปิดอยู่ก่อน ถ้ารถมาน้อยกว่าแผน รายได้จะลดตาม' : 'ให้ดูข้อมูลจริงของสถานีที่เปิดอยู่ก่อน ถ้ารถมาน้อยกว่าแผน รายได้จะลดตาม',
+        ...(busy ? [el('br'), link('ที่มา: Paren ผ่าน EVChargingStations', 'https://evchargingstations.com/chargingnews/parens-2025-state-of-the-us-dc-fast-charging-industry-report/')] : [])));
     const row = (x, more) => el('tr', {}, el('th', { scope: 'row', textContent: x.name }), ...[['ทำไมต้องคิด', [x.why, ...(more || [])]], ['ลองสมมติว่า', [x.test]], [NPV + ' จะเหลือ', [el('b', { className: x.npv < 0 ? 'low' : '', textContent: money(x.npv) }), el('small', { textContent: d(x.npv) })]]].map(([label, kids]) => { const td = el('td', {}, ...kids); td.dataset.label = label; return td; }));
     $('adviceNpv').replaceChildren(NPV + ' จะเหลือ ', el('span', { textContent: '(' + unit.name + ')', style: 'white-space:nowrap' }));
     $('adviceRows').replaceChildren(...a.risks.map((x) => row(x)), ...(a.gain ? [row(a.gain, [' ', link('ดูเงื่อนไขของ PEA', 'https://peavoltaev.pea.co.th/low-priority/')])] : []));
@@ -721,7 +784,7 @@
         ...(foot ? [el('tfoot', {}, el('tr', {}, el('th', { scope: 'row', textContent: foot[0] }), ...foot.slice(1).map(cell)))] : [])));
       box.setAttribute('role', 'region'); box.setAttribute('aria-label', name); return box;
     };
-    const flowName = 'เงินสดสุทธิ' + (eco ? 'รวมประโยชน์ต่อสังคม' : ''), flowIs = (eco ? 'รายได้ + ประโยชน์ต่อสังคม' : 'รายได้') + ' − ค่าใช้จ่าย − เงินลงทุน', k = Math.min(1, n);
+    const flowName = 'เงินสดสุทธิ' + (eco ? 'รวม' + socName() : ''), flowIs = (eco ? 'รายได้ + ' + socName() : 'รายได้') + ' − ค่าใช้จ่าย − เงินลงทุน', k = Math.min(1, n);
     const ledger = (...rows) => el('dl', { className: 'ledger' }, ...rows.filter(Boolean).map(([a, x]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: x }))));
     const shownSum = [r.revenue[k], r.benefits ? r.benefits[k] : 0, -r.opex[k], -r.capex[k]].reduce((s, x) => s + Number(money(x).replace(/,/g, '')), 0), rounded = Math.abs(shownSum - Number(money(r.net[k]).replace(/,/g, ''))) > 1e-6;
     const factorNote = (rate, last) => p('ตัวคูณคิดลด บอกว่าเงิน 1 บาทของปีนั้นมีค่ากี่บาทในวันนี้ ยิ่งไกลยิ่งน้อย เพราะเงินที่มีวันนี้เอาไปลงทุนให้งอกได้ปีละ ' + pct(rate) + ' เช่น ปีที่ ' + n + ' ตัวคูณคือ ' + f4(last) + ' แปลว่าเงิน 1 บาทที่จะได้ในปีที่ ' + n + ' มีค่าเท่ากับ ' + fmt(last, 2) + ' บาทในวันนี้');
@@ -743,7 +806,7 @@
       terms(['คิดเป็นเงินวันนี้', 'เงินสดสุทธิของปีนั้น × ตัวคูณคิดลด'], ['เงินสดสุทธิ', flowIs], ['ตัวคูณคิดลด', '1 ÷ (1 + ' + i + ') ยกกำลังเลขปี โดย ' + i + ' คือ' + WACC]),
       h('คำนวณทีละขั้น'), el('ol', {},
         el('li', {}, 'ดูก่อนว่าแต่ละปีเหลือเงินเท่าไร เรียกว่าเงินสดสุทธิ ตัวอย่างของปีที่ ' + k,
-          ledger(['รายได้', money(r.revenue[k])], r.benefits && ['บวก ประโยชน์ต่อสังคม', money(r.benefits[k])], ['หัก ค่าใช้จ่าย', money(-r.opex[k])], r.capex[k] && ['หัก เงินลงทุน', money(-r.capex[k])], ['เหลือเงินสดสุทธิ' + (rounded ? ' (คิดจากค่าเต็มก่อนปัดเศษ)' : ''), money(r.net[k])])),
+          ledger(['รายได้', money(r.revenue[k])], r.benefits && ['บวก ' + socName(), money(r.benefits[k])], ['หัก ค่าใช้จ่าย', money(-r.opex[k])], r.capex[k] && ['หัก เงินลงทุน', money(-r.capex[k])], ['เหลือเงินสดสุทธิ' + (rounded ? ' (คิดจากค่าเต็มก่อนปัดเศษ)' : ''), money(r.net[k])])),
         step('หาว่าเงิน 1 บาทของปีที่ ' + k + ' มีค่ากี่บาทในวันนี้ เรียกว่าตัวคูณคิดลด', ['1 ÷ (1 + ' + i + ')', sup(k), ' = ' + f4(d[k]) + ' บาท']),
         step('คูณกัน จะได้ว่าเงินที่เหลือในปีที่ ' + k + ' มีค่าเท่าไรในวันนี้', 'เงินสดสุทธิ ' + minus(r.net[k]) + ' × ตัวคูณคิดลด ' + f4(d[k]) + ' = ' + money(r.pv[k]) + u),
         step('ทำแบบนี้ให้ครบทุกปีตามตารางด้านล่าง แล้วบวกช่องขวาสุดเข้าด้วยกัน', NPV + ' = ' + money(r.npv) + u)),
@@ -790,9 +853,9 @@
       out = [
         h('คืออะไร'), p('จ่ายไป 1 บาท ได้' + gain + 'กลับมากี่บาท โดยคิดทั้งสองฝั่งเป็นเงินวันนี้'),
         h('สูตร'), formula('B/C Ratio = มูลค่าปัจจุบันของ' + gain + 'ทั้งหมด ÷ มูลค่าปัจจุบันของรายจ่ายทั้งหมด'),
-        terms([gain, eco ? 'รายได้ + ประโยชน์ต่อสังคม' : 'รายได้ของโครงการ'], ['รายจ่าย', 'เงินลงทุน + ค่าใช้จ่ายทุกปี'], ['คิดลดที่', WACC + ' ' + i]),
+        terms([gain, eco ? 'รายได้ + ' + socName() : 'รายได้ของโครงการ'], ['รายจ่าย', 'เงินลงทุน + ค่าใช้จ่ายทุกปี'], ['คิดลดที่', WACC + ' ' + i]),
         h('คำนวณทีละขั้น'), el('ol', {},
-          step('คูณ' + gain + 'แต่ละปีด้วยตัวคูณคิดลด แล้วรวมทุกปี', ...(soc ? ['รายได้ ' + money(sum(inc)) + ' + ประโยชน์ต่อสังคม ' + money(sum(soc)) + ' = ' + money(B) + u] : [money(B) + u])),
+          step('คูณ' + gain + 'แต่ละปีด้วยตัวคูณคิดลด แล้วรวมทุกปี', ...(soc ? ['รายได้ ' + money(sum(inc)) + ' + ' + socName() + ' ' + money(sum(soc)) + ' = ' + money(B) + u] : [money(B) + u])),
           step('ทำแบบเดียวกันกับรายจ่าย', 'เงินลงทุน ' + money(sum(cap)) + ' + ค่าใช้จ่าย ' + money(sum(run)) + ' = ' + money(C) + u),
           step('หารกัน', gain + ' ' + money(B) + ' ÷ รายจ่าย ' + money(C) + ' = ' + fmt(q, 2) + ' เท่า')),
         factorNote(r.discountRate, d[n]),
@@ -830,7 +893,7 @@
     const RATE = eco ? 'EIRR' : 'FIRR', NPV = eco ? 'ENPV' : 'NPV', high = r.irr != null && r.irr >= r.discountRate;
     const why = (tool, text, reason, ok, small) => li(ok ? '' : 'low', span(tool), el('b', {}, text, ...(small ? [el('small', { textContent: small })] : [])), span(reason), howButton(tool));
     const rateWhy = (ok, social, x) => (ok ? 'สูงกว่า' : 'ต่ำกว่า') + (social ? 'เกณฑ์ทางสังคม ' : 'ต้นทุนเงิน (WACC) ') + pct(x);
-    $('sumTitle').textContent = eco ? (good ? 'คุ้มค่าต่อสังคม ถ้าเป็นไปตามแผน' : 'ยังไม่คุ้มค่าต่อสังคม ตามแผนนี้') : good ? 'น่าลงทุน ถ้าเป็นไปตามแผน' : 'ยังไม่น่าลงทุน ตามแผนนี้';
+    $('sumTitle').replaceChildren(...(eco ? (good ? 'คุ้มค่าต่อสังคม ถ้าเป็นไปตามแผน' : 'ยังไม่คุ้มค่าต่อสังคม ตามแผนนี้') : good ? 'น่าลงทุน ถ้าเป็นไปตามแผน' : 'ยังไม่น่าลงทุน ตามแผนนี้').split(' ').flatMap((t, n) => [n ? ' ' : '', el('span', { textContent: t, style: 'display:inline-block' })]));
     $('sumText').textContent = 'เพราะลงทุน ' + whole(r.capexTotal) + ' ดำเนินงาน ' + life + ' ปี แล้วได้' + (eco ? 'ประโยชน์' : 'เงิน') + 'กลับมา' + (good ? 'มากกว่า' : 'น้อยกว่า') + 'ที่ลงทุน ' + big(Math.abs(r.npv)) + ' เมื่อคิดเป็นเงินวันนี้';
     $('marks').append(why(NPV, money(r.npv), good ? 'ได้คืนมากกว่าที่ลงทุน' : 'ได้คืนน้อยกว่าที่ลงทุน', good, unit.name),
       r.irr != null ? why(RATE, pct(r.irr), rateWhy(high, eco, r.discountRate), high) : li('', span(RATE), el('b', { textContent: r.irrs.length ? 'หลายค่า' : 'ไม่มี' }), span('ใช้ ' + NPV + ' ตัดสินแทน')),
@@ -839,10 +902,11 @@
     // Only in the economic case: how much of the value is the project's own cash and how much is benefit to society.
     if (eco && r.benefits) {
       const soc = worth(r.benefits), names = (cur.benefits || []).map((l) => l.name);
-      $('gainOwn').textContent = money(r.npv - soc); $('gainSoc').textContent = money(soc); $('gainAll').textContent = money(r.npv);
-      $('gainName').textContent = names.length === 1 ? names[0] : 'ประโยชน์ต่อสังคม ' + names.length + ' รายการ';
+      $('gainOwn').textContent = money(r.npv - soc); $('gainSoc').textContent = money(Math.abs(soc)); $('gainSoc').parentNode.previousElementSibling.textContent = soc < 0 ? '−' : '+'; $('gainAll').textContent = money(r.npv);
+      $('gainName').textContent = names.length === 1 ? names[0] : socName() + ' ' + names.length + ' รายการ';
       $('gainNote').textContent = 'หน่วย: ' + unit.name + ' เป็นเงินวันนี้ คิดลดที่ ' + pct(r.discountRate) + ' ทุกตัว';
     }
+    const byKey = (key) => { const v = cur.vars.find((x) => x.key === key); return v && 'vars:' + v.id; };
     // How far each main variable can move before the answer flips; the closest ones are the risks.
     const priced = cur.vars.filter((v) => cur.revenue.some((l) => String(l.price).trim() === v.key)).map((v) => 'vars:' + v.id);
     const parts = model.factors.filter((f) => f.parts).flatMap((f) => f.parts);
@@ -851,52 +915,75 @@
     $('riskTitle').textContent = good ? 'โครงการยังคุ้มอยู่ ตราบใดที่' : 'โครงการจะคุ้ม ถ้าทำได้ข้อใดข้อหนึ่ง';
     const partsText = (f) => f.parts.map((k) => plain(model.base[k])).join(f.key === 'group:cost' ? ' + ' : ' และ ') + ' ' + model.factors.find((x) => x.key === f.parts[0]).unit;
     // Each margin is one stretch of line, all on the same scale: from the plan to the point where the answer flips.
-    const at = (f, k) => { const u = grouped(f) ? model.factors.find((x) => x.key === f.parts[0]).unit : unitOfRow(f); return atShare(f, k) + (u === '%' ? '%' : ' ' + u); };
+    const at = (f, k, way) => { const u = grouped(f) ? model.factors.find((x) => x.key === f.parts[0]).unit : unitOfRow(f); return atShare(f, k, way) + (u === '%' ? '%' : ' ' + u); };
     $('riskNote').textContent = list.length ? 'คิดทีละข้อ โดยให้ตัวเลขอื่นเป็นไปตามแผน' : '';
     // Every row shares one axis with the plan in the middle, coloured like the payback chart: green where the project is worthwhile.
     const reach = Math.max(1, ...list.map(({ p }) => Math.abs(p))) * 1.35, spot = (p) => 50 + (p / reach) * 50;
     $('riskKey').hidden = !list.length;
+    const limitWay = (f, p) => ((p * model.base[f.key] > 0) === good ? -1 : 1);   // a limit that still holds: rounded towards the worthwhile side
+    // Prices that move together are still listed one by one, each with its own limit and plan.
+    const splitTable = (f, p, limit, sum, tou) => {
+      const way = limitWay(f, p), small = (x, w) => (Math.abs(x) < 1 ? (w ? (w > 0 ? Math.ceil(x * 1e4 - 1e-7) : Math.floor(x * 1e4 + 1e-7)) / 1e4 : x).toFixed(4) : near(x, w)), part = (k) => model.factors.find((x) => x.key === k), k1 = 1 + p / 100;
+      const nameOfPart = (k) => (tou && k === byKey('peak_price') ? ['Peak', 'จันทร์ถึงศุกร์ 09.00–22.00\u00a0น.'] : tou && k === byKey('offpeak_price') ? ['Off-Peak', 'เวลาอื่นและวันหยุด'] : [part(k).name.replace(/\s*\((?!Peak และ)[^)]*\)/g, '')]);
+      const row = ([name, when], a, b, cls) => el('tr', { className: cls || '' }, el('th', { scope: 'row' }, name, ...(when ? [el('small', { textContent: when })] : [])), el('td', {}, el('b', { textContent: a })), el('td', { textContent: b }));
+      return el('table', { className: 'split' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: part(f.parts[0]).unit }), el('th', { scope: 'col', textContent: limit }), el('th', { scope: 'col', textContent: 'ในแผน' }))),
+        el('tbody', {}, ...f.parts.map((k) => row(nameOfPart(k), small(model.base[k] * k1, way), small(model.base[k]))), ...(sum ? [row(['รวม'], atShare(f, k1, way), atShare(f, 1), 'sum')] : [])));
+    };
     $('risks').replaceChildren(...list.map(({ f, p }) => {
       const track = el('div', { className: 'track' }, el('i'), el('u'), el('s')), [zone, edge] = track.children, right = good === p < 0;   // which side of the edge is worthwhile
       zone.style.left = right ? spot(p) + '%' : '0'; zone.style.right = right ? '0' : 100 - spot(p) + '%'; edge.style.left = spot(p) + '%'; track.setAttribute('aria-hidden', 'true');
-      return li('', el('div', {}, el('b', { textContent: nameOfRow(f).replace(/\s*\([^)]*\)/g, '') }), el('strong', { textContent: (good ? (p > 0 ? 'ไม่เกิน ' : 'ไม่ต่ำกว่า ') : p > 0 ? 'เพิ่มเป็น ' : 'ลดเหลือ ') + at(f, 1 + p / 100) }), el('span', { textContent: 'ในแผนใช้ ' + at(f, 1) })),
-        track, el('p', {}, good ? (p > 0 ? 'เพิ่มได้อีก ' : 'ลดได้อีก ') : p > 0 ? 'ต้องเพิ่มอีก ' : 'ต้องลดอีก ', el('b', { textContent: fmt(Math.abs(p), 1) + '%' })));
+      const isUR = f.key === byKey('UR'), limit = good ? (p > 0 ? 'ไม่เกิน' : 'ไม่ต่ำกว่า') : p > 0 ? 'เพิ่มเป็น' : 'ลดเหลือ', cost = f.key === 'group:cost', tou = f.key === 'group:price' && byKey('peak_price') && byKey('offpeak_price');
+      const what = isUR ? 'UR ย่อมาจาก Utilization Rate คือสัดส่วนเวลาที่เครื่องชาร์จถูกใช้งานจริงใน 24 ชั่วโมง ในแผนเท่ากับวันละ ' + fmt(model.base[f.key] * 0.24, 1) + ' ชั่วโมง'
+        : cost ? 'ค่าไฟที่ซื้อมาเพื่อขายต่อ มีสองส่วนบวกกัน คือค่าไฟฟ้าฐาน และค่า Ft ที่ปรับขึ้นลงตามประกาศแต่ละงวด'
+          : tou ? 'ราคาที่เก็บจากลูกค้า แบ่งเป็นสองช่วงเวลา ข้อนี้คิดว่าปรับทั้งสองราคาพร้อมกันในสัดส่วนเท่ากัน' : '';
+      return li('', el('div', {}, el('b', { textContent: isUR ? nameOfRow(f) : nameOfRow(f).replace(/\s*\((?!Peak และ)[^)]*\)/g, '') }), ...(what ? [el('span', { textContent: what })] : []),
+        ...(f.parts ? [splitTable(f, p, limit, cost, tou)] : [el('strong', { textContent: limit + ' ' + at(f, 1 + p / 100, limitWay(f, p)) }), el('span', { textContent: 'ในแผนใช้ ' + at(f, 1) })])),
+        track, el('p', {}, good ? (p > 0 ? 'เพิ่มได้อีก ' : 'ลดได้อีก ') : p > 0 ? 'ต้องเพิ่มอีก ' : 'ต้องลดอีก ', el('b', { textContent: fmt(Math.abs(p), 1) + '%' }), 'ของค่าในแผน'));
     }), ...(list.length ? [] : [li('mute', 'ไม่มีตัวแปรหลักตัวใดตัวเดียวที่เปลี่ยนคำตอบได้')]));
     // What the character points out: the tightest margin, the least proven number, and what is left out.
     const note = (head, text) => li('', el('b', { textContent: head }), span(text)), first = list[0];
     const advice = advise(r); drawAdvice(r, advice);
-    $('notesTitle').textContent = good ? 'ข้อสังเกต เรื่องที่ต้องระวัง' : 'ข้อสังเกต';
+    $('notesTitle').textContent = good ? 'ข้อควรระวัง แม้ผลจะออกมาคุ้ม' : 'ข้อสังเกต';
     setFace($('notesPal'), !good ? 'palWorry' : first && Math.abs(first.p) < 10 ? 'palCare' : 'palGood');   // careful: a change under 10% would turn the answer
     $('notesList').replaceChildren(...[
-      first && note(good ? 'ระวัง' + nameOfRow(first.f).replace(/\s*\([^)]*\)/g, '') : 'ทางที่เปลี่ยนน้อยที่สุด', (good ? (first.p > 0 ? 'เพิ่มขึ้น' : 'ลดลง') + 'เกิน ' + fmt(Math.abs(first.p), 1) + '% โครงการจะไม่คุ้ม' : (first.p > 0 ? 'เพิ่ม' : 'ลด') + nameOfRow(first.f).replace(/\s*\([^)]*\)/g, '') + ' ' + fmt(Math.abs(first.p), 1) + '% โครงการจึงจะคุ้ม')),
-      note('ยังไม่รวมภาษีและดอกเบี้ย', 'ถ้านำมาคิดด้วย ผลตอบแทนจะต่ำกว่านี้'),
-      advice && li('unplanned', el('div', {}, el('b', { textContent: 'แผนนี้ยังไม่ได้คิดอีก ' + advice.risks.length + ' เรื่อง' }), span('เรื่องที่กระทบมากที่สุดคือ ' + advice.risks.slice(0, 3).map((x) => x.name).join(', ')),
-        el('button', { type: 'button', className: 'how', textContent: 'ดูครบทั้ง ' + advice.risks.length + ' เรื่อง', onclick: () => { $('adviceMore').open = true; $('advice').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } })),
-        el('dl', {}, ...[[NPV + ' ตามแผน', r.npv], [NPV + ' ถ้าเจอครบทั้ง ' + advice.risks.length + ' เรื่อง', advice.all]].map(([label, x]) => el('div', {}, el('dt', { textContent: label }), el('dd', { className: x < 0 ? 'low' : '' }, money(x), el('small', { textContent: unit.name })))))),
+      first && (() => { const name = nameOfRow(first.f).replace(/\s*\((?!Peak และ)[^)]*\)/g, ''), by = fmt(Math.abs(first.p), 1) + '%', two = first.f.key === 'group:price' && byKey('peak_price') && byKey('offpeak_price');
+        const text = good ? 'ถ้า' + (first.p > 0 ? 'เพิ่มขึ้น' : 'ลดลง') + (two ? 'ทั้งสองช่วงพร้อมกัน' : '') + 'เกิน ' + by + ' โครงการจะไม่คุ้ม' : (first.p > 0 ? 'เพิ่ม' : 'ลด') + (two ? 'ทั้งสองช่วงพร้อมกัน ' : ' ') + by + ' โครงการจึงจะคุ้ม';
+        return li('', el('b', { textContent: (good ? 'ระวัง' : 'ทางที่เปลี่ยนน้อยที่สุด: ') + name }), span(text), ...(two ? [span('ช่วง Peak คือจันทร์ถึงศุกร์ 09.00–22.00 น. ช่วง Off-Peak คือเวลาอื่นและวันหยุด')] : [])); })(),
+      eco && !harms().length && note('ยังไม่ได้หักผลเสียต่อสังคม', 'แผนนี้นับแต่ผลดี เช่น มลพิษจากการผลิตไฟที่ใช้ชาร์จยังไม่ได้หัก ถ้าผลดีที่กรอกยังไม่ได้หักไว้ EIRR จะสูงเกินจริง ใส่เพิ่มได้ในหน้า Input'),
+      eco ? note('ไม่นับภาษีและดอกเบี้ย', 'การวิเคราะห์ในมุมสังคมปกติไม่นับสองรายการนี้ เพราะเป็นเงินที่เปลี่ยนมือกันในสังคม ไม่ใช่ต้นทุนที่เพิ่มขึ้น')
+        : li('', el('b', { textContent: 'ยังไม่ได้หักภาษีและดอกเบี้ย' }), el('span', {}, el('strong', { textContent: 'ดอกเบี้ย ' }), 'ปกติไม่หักใน FIRR เพราะต้นทุนเงินกู้อยู่ใน WACC ' + pct(r.discountRate) + ' แล้ว จะหักเมื่อคิดผลตอบแทนเฉพาะเงินของผู้ลงทุน'),
+          el('span', {}, el('strong', { textContent: 'ภาษี ' }), 'บริษัททั่วไปเสีย 20% ของกำไรสุทธิ ถ้าต้องเสีย ผลตอบแทนจะต่ำกว่านี้ รัฐวิสาหกิจอาจไม่เหมือนกัน ให้ถามฝ่ายบัญชี')),
+      advice && li('unplanned', el('div', {}, el('b', { textContent: 'ยังมีอีก ' + advice.risks.length + ' เรื่องที่แผนไม่ได้เผื่อไว้' }), span('ลองให้เกิดทีละเรื่อง 3 เรื่องนี้ทำให้ ' + NPV + ' ลดลงมากที่สุด'),
+        el('ol', {}, ...advice.risks.slice(0, 3).map((x) => li('', el('span', {}, x.name), el('b', { textContent: 'ลดลง ' + money(r.npv - x.npv) })))), el('small', { textContent: 'หน่วย: ' + unit.name + ' ลองด้วยค่าสมมติทีละเรื่อง' }),
+        el('button', { type: 'button', className: 'how', textContent: 'ดูทั้ง ' + advice.risks.length + ' เรื่อง', onclick: () => { $('adviceMore').open = true; $('advice').querySelector('.more-part').open = true; $('advice').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } })),
+        el('dl', {}, ...[[NPV + ' ตามแผน', r.npv], [NPV + ' ถ้าเกิดพร้อมกันทั้ง ' + advice.risks.length + ' เรื่อง', advice.all]].map(([label, x]) => el('div', {}, el('dt', { textContent: label }), el('dd', { className: x < 0 ? 'low' : '' }, money(x), el('small', { textContent: unit.name })))))),
     ].filter(Boolean));
     // One row per topic: what it is, what the plan assumes, what would confirm it.
-    const byKey = (key) => { const v = cur.vars.find((x) => x.key === key); return v && 'vars:' + v.id; }, gains = eco ? (cur.benefits || []).map((l) => byKey(String(l.price).trim()) || 'line:' + l.id) : [];
+    const gains = eco ? (cur.benefits || []).map((l) => byKey(String(l.price).trim()) || 'line:' + l.id) : [];
     const about = {
       [byKey('UR')]: ['สัดส่วนเวลาที่เครื่องชาร์จถูกใช้งานจริงใน 24 ชั่วโมง', 'ข้อมูลใช้งานจริงของแต่ละสถานี'],
       'group:cost': ['ค่าไฟที่ซื้อมาเพื่อขายต่อ ส่วน Ft คือค่าไฟที่ปรับขึ้นลงตามประกาศแต่ละงวด', 'อัตราค่าไฟที่จ่ายจริง และประกาศค่า Ft งวดล่าสุด'],
       'group:price': [byKey('peak_price') && byKey('offpeak_price') ? touNote() : 'ราคาที่เก็บจากลูกค้าต่อหน่วย', 'ราคาที่อนุมัติแล้ว เทียบกับราคาของคู่แข่ง'],
       'scale:capex': ['เงินที่ต้องจ่ายเพื่อสร้างและติดตั้งโครงการ', 'ใบเสนอราคาหรือราคากลาง ที่ครอบคลุมงานครบทุกส่วน'],
-      ...Object.fromEntries(gains.map((g) => [g, ['ประโยชน์ที่สังคมได้รับ ไม่ใช่เงินเข้าโครงการ ใช้คิดเฉพาะ EIRR และ ENPV', 'ที่มาและวิธีคำนวณของตัวเลขนี้']])),
+      ...Object.fromEntries(gains.map((g, i) => [g, [cur.benefits[i].side === 'loss' ? 'ผลเสียที่สังคมต้องแบกรับ ไม่ใช่เงินออกจากโครงการ หักเฉพาะใน EIRR และ ENPV' : 'ประโยชน์ที่สังคมได้รับ ไม่ใช่เงินเข้าโครงการ ใช้คิดเฉพาะ EIRR และ ENPV', 'ที่มาและวิธีคำนวณของตัวเลขนี้']])),
     };
     const topics = [...new Set([byKey('UR'), 'group:cost', 'group:price', ...list.map((x) => x.f.key), 'scale:capex', ...gains])].map((key) => model.factors.find((f) => f.key === key)).filter(Boolean);
     const cells = (name, what, plan, check) => el('tr', {}, el('th', { scope: 'row', textContent: name }), ...[['คืออะไร', what], ['ในแผนใช้', plan], ['ควรยืนยันด้วย', check]].map(([label, x]) => { const td = el('td', {}, ...[].concat(x)); td.dataset.label = label; return td; }));
-    $('proof').replaceChildren(...topics.map((f) => cells(f.key === 'scale:capex' ? 'เงินลงทุน' : nameOfRow(f).replace(/\s*\([^)]*\)/g, ''), ...(([what, check]) => [what, f.key === 'scale:capex' ? whole(r.capexTotal) : f.parts ? partsText(f) : grouped(f) ? 'ตามที่กรอกไว้' : at(f, 1), [check, ...refsOf((f.parts || [f.key]).map((k) => (cur.vars.find((v) => 'vars:' + v.id === k) || {}).key))]])(about[f.key] || ['ตัวเลขที่กรอกไว้ ซึ่งมีผลต่อคำตอบมาก', 'เอกสารหรือข้อมูลจริงที่รองรับ']))),
-      cells('ภาษีและดอกเบี้ย', 'รายจ่ายที่ผลในหน้านี้ยังไม่ได้หักออก', 'ยังไม่รวม', 'ฝ่ายการเงินหรือบัญชี ว่าต้องนำมาคิดหรือไม่'));
-    $('proofNames').textContent = 'มี ' + $('proof').rows.length + ' เรื่อง: ' + [...$('proof').rows].map((x) => x.cells[0].textContent).join(', ');
+    $('proof').replaceChildren(...topics.map((f) => cells(f.key === 'scale:capex' ? 'เงินลงทุน' : nameOfRow(f).replace(/\s*\((?!Peak และ)[^)]*\)/g, ''), ...(([what, check]) => [what, f.key === 'scale:capex' ? whole(r.capexTotal) : f.parts ? partsText(f) : grouped(f) ? 'ตามที่กรอกไว้' : at(f, 1), [check, ...refsOf((f.parts || [f.key]).map((k) => (cur.vars.find((v) => 'vars:' + v.id === k) || {}).key))]])(about[f.key] || ['ตัวเลขที่กรอกไว้ ซึ่งมีผลต่อคำตอบมาก', 'เอกสารหรือข้อมูลจริงที่รองรับ']))),
+      cells('ภาษีและดอกเบี้ย', 'ดอกเบี้ยปกติไม่หัก เพราะคิดอยู่ในต้นทุนเงิน (WACC) แล้ว ส่วนภาษีคิดจากกำไรสุทธิ', 'ยังไม่ได้หัก', 'ฝ่ายการเงินหรือบัญชี ว่าโครงการนี้ต้องเสียภาษีหรือไม่'));
+    const flip = list[0];
+    $('proofWhy').textContent = 'ผลที่เห็นด้านบนคิดจากตัวเลขที่กรอกไว้ ยังไม่ใช่ตัวเลขจริง ' + (flip ? 'ถ้าของจริงต่างไป คำตอบเปลี่ยนได้ เช่น ' + nameOfRow(flip.f).replace(/\s*\((?!Peak และ)[^)]*\)/g, '') + (flip.p > 0 ? 'เพิ่มขึ้น ' : 'ลดลง ') + fmt(Math.abs(flip.p), 1) + '% ' + (good ? 'โครงการก็เริ่มไม่คุ้มแล้ว' : 'โครงการก็เริ่มคุ้มแล้ว') : 'จึงควรมีเอกสารรองรับก่อนใช้เงินจริง');
+    $('proofNames').replaceChildren(...[...$('proof').rows].map((x) => el('li', { textContent: x.cells[0].textContent })));
+    $('proofHead').textContent = 'ก่อนลงทุน หาหลักฐานจริงมายืนยัน ' + $('proof').rows.length + ' เรื่องนี้';
     $('tryFields').replaceChildren(...topics.flatMap((f) => f.parts || [f.key]).map((key) => {
       const f = model.factors.find((x) => x.key === key), field = el('input', { inputMode: 'decimal', autocomplete: 'off' });
       field.dataset.key = key;
       const hint = el('span', { className: 'hint' }); hint.dataset.plan = 'ตามแผน ' + plain(+toShow(f, model.base[key]).toFixed(4)); hint.textContent = hint.dataset.plan; tie(field, hint);
-      return el('label', {}, nameOfRow(f).replace(/\s*\([^)]*\)/g, '') + ' (' + unitOfRow(f) + ')', field, hint);
+      return el('label', {}, nameOfRow(f).replace(/\s*\((?!Peak และ)[^)]*\)/g, '') + ' (' + unitOfRow(f) + ')', field, hint);
     }));
     $('tryHint').textContent = byKey('Ft') && Math.abs(model.base[byKey('Ft')] - 0.4) > 1e-9 ? 'เช่น ลองแก้ค่า Ft เป็น 0.40 ' : '';
     // The same figures as prose, for a memo: always both cases, whichever one is on screen.
-    const all = model.engine.run(model.base, []).result, soc = all.econ, short = (f) => nameOfRow(f).replace(/\s*\([^)]*\)/g, '');
+    const all = model.engine.run(model.base, []).result, soc = all.econ, short = (f) => nameOfRow(f).replace(/\s*\((?!Peak และ)[^)]*\)/g, '');
     const gapText = (irr, rate, name) => { const g = (irr - rate) * 100; return Math.abs(g) < 0.005 ? 'เท่ากับ' + name + 'พอดี' : (g > 0 ? 'สูงกว่า' : 'ต่ำกว่า') + name + 'อยู่ ' + fmt(Math.abs(g), 2) + ' จุด'; };
     const returns = (x, rate, N, R, name) => '**' + N + ' ' + big(x.npv) + '** ' + (x.irr != null ? 'และผลตอบแทน **' + R + ' ' + pct(x.irr) + '** ต่อปี ซึ่ง' + gapText(x.irr, rate, name) : 'ส่วน ' + R + (x.many ? ' มีหลายค่า จึงใช้ ' : ' หาค่าไม่ได้ จึงใช้ ') + N + ' ตัดสิน');
     const back = (p) => (p == null ? ' และไม่คืนทุนภายในอายุโครงการ' : ' และคืนทุนใน **' + yearsText(p) + '**');
@@ -907,11 +994,11 @@
       'ถ้าเป็นไปตามแผน โครงการนี้' + (!soc ? (yesF ? 'คุ้มค่าทางการเงิน' : 'ยังไม่คุ้มค่าทางการเงิน') : yesF && yesE ? 'คุ้มค่าทั้งต่อผู้ลงทุนและต่อสังคม' : yesF ? 'คุ้มค่าต่อผู้ลงทุน แต่ยังไม่คุ้มค่าต่อสังคม' : yesE ? 'คุ้มค่าต่อสังคม แต่ยังไม่คุ้มค่าต่อผู้ลงทุน' : 'ยังไม่คุ้มค่าทั้งต่อผู้ลงทุนและต่อสังคม'),
       'โครงการใช้เงินลงทุน **' + whole(r.capexTotal) + '** และดำเนินงาน ' + life + ' ปี' + (said.length ? ' ตัวเลขหลักที่แผนนี้ตั้งไว้คือ ' + said.map((t, n) => (!n ? '' : n === said.length - 1 ? ' และ' : ', ') + t).join('') : ''),
       'ในมุมของผู้ลงทุน เมื่อคิดต้นทุนเงิน (WACC) ' + pct(all.rate) + ' ต่อปีแล้ว โครงการให้ ' + returns(all, all.rate, 'NPV', 'FIRR', 'ต้นทุนเงิน') + back(all.payback),
-      soc ? 'ในมุมของสังคม เมื่อนับผลประโยชน์ภายนอกซึ่งเริ่มที่ ' + big(soc.benefits.find((x) => x) || 0) + ' ในปีแรกเข้าไปด้วย และคิดลดที่ ' + pct(all.econRate / 100) + ' ต่อปี โครงการให้ ' + returns(soc, all.econRate / 100, 'ENPV', 'EIRR', 'เกณฑ์ทางสังคม') + back(E.payback(soc.flows)) : 'ส่วนมุมของสังคมยังไม่ได้วิเคราะห์ เพราะยังไม่ได้กรอกผลประโยชน์ต่อสังคม',
-      (first1 ? (good ? 'จุดที่เปราะที่สุด' + (eco ? 'ในมุมของสังคม' : 'ในมุมของผู้ลงทุน') + 'คือ' + short(first1.f) + ' หาก' + (first1.p > 0 ? 'เพิ่มขึ้น' : 'ลดลง') + 'เกิน **' + fmt(Math.abs(first1.p), 1) + '%** โครงการจะไม่คุ้มทันที ' : 'ทางที่เปลี่ยนน้อยที่สุดเพื่อให้คุ้ม' + (eco ? 'ในมุมของสังคม' : 'ในมุมของผู้ลงทุน') + 'คือ' + (first1.p > 0 ? 'เพิ่ม' : 'ลด') + short(first1.f) + ' **' + fmt(Math.abs(first1.p), 1) + '%** ') : '') + 'ผลทั้งหมดนี้ยังไม่รวมภาษีและดอกเบี้ย ก่อนอนุมัติจึงควรยืนยันตัวเลขหลักด้วยข้อมูลจริง',
+      soc ? 'ในมุมของสังคม เมื่อนับ' + (harms().length ? 'ผลดีหักผลเสียต่อสังคม' : 'ผลประโยชน์ภายนอก') + 'ซึ่งเริ่มที่ ' + big(soc.benefits.find((x) => x) || 0) + ' ในปีแรกเข้าไปด้วย และคิดลดที่ ' + pct(all.econRate / 100) + ' ต่อปี โครงการให้ ' + returns(soc, all.econRate / 100, 'ENPV', 'EIRR', 'เกณฑ์ทางสังคม') + back(E.payback(soc.flows)) : 'ส่วนมุมของสังคมยังไม่ได้วิเคราะห์ เพราะยังไม่ได้กรอกผลประโยชน์ต่อสังคม',
+      (first1 ? (good ? 'จุดที่เสี่ยงที่สุด' + (eco ? 'ในมุมของสังคม' : 'ในมุมของผู้ลงทุน') + 'คือ' + short(first1.f) + ' หาก' + (first1.p > 0 ? 'เพิ่มขึ้น' : 'ลดลง') + 'เกิน **' + fmt(Math.abs(first1.p), 1) + '%** ' + (eco ? 'ENPV จะติดลบ และ EIRR จะต่ำกว่า ' + pct(all.econRate / 100) : 'NPV จะติดลบ และ FIRR จะต่ำกว่า ' + pct(all.rate)) + ' โครงการจึงไม่คุ้ม ' : 'ทางที่เปลี่ยนน้อยที่สุดเพื่อให้คุ้ม' + (eco ? 'ในมุมของสังคม' : 'ในมุมของผู้ลงทุน') + 'คือ' + (first1.p > 0 ? 'เพิ่ม' : 'ลด') + short(first1.f) + ' **' + fmt(Math.abs(first1.p), 1) + '%** ') : '') + 'ผลทั้งหมดนี้ยังไม่รวมภาษีและดอกเบี้ย ก่อนอนุมัติจึงควรยืนยันตัวเลขหลักด้วยข้อมูลจริง',
     ];
     const marked = (text) => text.split('**').map((x, n) => (n % 2 ? el('b', { textContent: x }) : x));
-    $('prose').replaceChildren(...prose.map((text) => el('p', {}, ...marked(text))));
+    $('prose').replaceChildren(...prose.map((text, n) => el('p', { className: ['say ' + (yesF && (!soc || yesE) ? 'yes' : 'no'), 'plan', yesF ? 'yes' : 'no', soc ? (yesE ? 'social' : 'no') : '', 'risk'][n] }, ...marked(text))));
     $('copyProse').onclick = async () => {
       try { await navigator.clipboard.writeText([cur.name, ...prose.map((text) => text.replace(/\*\*/g, ''))].join('\n\n')); say('คัดลอกบทสรุปแล้ว'); } catch (e) { say('เบราว์เซอร์ไม่อนุญาตให้คัดลอก'); }
     };
@@ -933,41 +1020,81 @@
     const wrong = !!$('tryFields').querySelector('[aria-invalid=true]'), fresh = isNew() && !wrong;
     $('tryReset').hidden = !fresh; $('tryMore').hidden = !fresh;
     const a = run([]), b = fresh ? run(changesNow()) : null;
-    const line = (name, f, bad, raw, gap) => { const x = a && raw(a), y = b && raw(b), d = x != null && y != null ? y - x : null;
-      return el('tr', {}, el('th', { scope: 'row', textContent: name }), el('td', { textContent: a ? f(a) : '–' }), el('td', { className: b && bad(b) ? 'low' : '' }, b ? f(b) : '–', d == null ? '' : el('small', { textContent: Math.abs(d) < 1e-9 ? 'เท่าเดิม' : (d > 0 ? 'เพิ่มขึ้น ' : 'ลดลง ') + gap(Math.abs(d)) }))); };
-    $('tryResult').replaceChildren(line((eco ? 'ENPV (' : 'NPV (') + unit.name + ')', (x) => money(x.npv), (x) => x.npv < 0, (x) => x.npv, money), line(eco ? 'EIRR' : 'FIRR', rate, (x) => x.irr != null && x.irr < x.rate, (x) => x.irr, (d) => fmt(d * 100, 2) + ' จุด'),
-      line('ระยะเวลาคืนทุน', (x) => yearsText(x.payback), (x) => x.payback == null, (x) => x.payback, (d) => fmt(d, 1) + ' ปี'));
+    const line = (name, f, bad, raw, gap, wait) => { const x = a && raw(a), y = b && raw(b), d = x != null && y != null ? y - x : null;
+      return el('tr', {}, el('th', { scope: 'row' }, name, wait ? el('small', { textContent: unit.name }) : ''), el('td', { textContent: a ? f(a) : '–' }), !fresh ? (wait ? el('td', { id: 'tryWait', rowSpan: 3, textContent: wrong ? 'แก้ช่องที่กรอกผิดก่อน' : 'ผลใหม่จะขึ้นตรงนี้' }) : '') : el('td', { className: b && bad(b) ? 'low' : '' }, b ? f(b) : '–', d == null ? '' : el('small', { textContent: Math.abs(d) < 1e-9 ? 'เท่าเดิม' : (d > 0 ? 'เพิ่มขึ้น ' : 'ลดลง ') + gap(Math.abs(d)).replace(' ', '\u00a0') }))); };
+    $('tryResult').replaceChildren(line(eco ? 'ENPV' : 'NPV', (x) => money(x.npv), (x) => x.npv < 0, (x) => x.npv, money, true), line(eco ? 'EIRR' : 'FIRR', rate, (x) => x.irr != null && x.irr < x.rate, (x) => x.irr, (d) => fmt(d * 100, 2) + ' จุด'),
+      line('ระยะเวลา\u200bคืน\u2060ทุน', (x) => yearsText(x.payback), (x) => x.payback == null, (x) => x.payback, (d) => fmt(d, 1) + ' ปี'));
     const says = $('trySays'), kind = eco ? 'คุ้มค่าต่อสังคม' : 'คุ้มลงทุนทางการเงิน', was = a && a.npv >= 0, is = b && b.npv >= 0;
-    says.className = wrong || (b && !is) ? 'low' : ''; const verdict = wrong ? 'แก้ช่องที่กรอกผิดก่อน จึงจะเห็นผลใหม่' : !fresh ? 'แก้ตัวเลขช่องใดก็ได้ แล้วดูผลใหม่เทียบกับผลเดิม' : !b ? 'คำนวณไม่ได้ด้วยตัวเลขชุดนี้' : is ? (was ? 'ถ้าเปลี่ยนแบบนี้ ยัง' : 'ถ้าเปลี่ยนแบบนี้ จะ') + kind : 'ถ้าเปลี่ยนแบบนี้ จะไม่' + kind;
+    $('tryTable').className = b && !is ? 'loss' : ''; says.className = wrong || (b && !is) ? 'low' : ''; const verdict = wrong ? 'แก้ช่องที่กรอกผิดก่อน จึงจะเห็นผลใหม่' : !fresh ? 'แก้ตัวเลขช่องใดก็ได้ แล้วดูผลใหม่เทียบกับผลเดิม' : !b ? 'คำนวณไม่ได้ด้วยตัวเลขชุดนี้' : is ? (was ? 'ถ้าเปลี่ยนแบบนี้ ยัง' : 'ถ้าเปลี่ยนแบบนี้ จะ') + kind : 'ถ้าเปลี่ยนแบบนี้ จะไม่' + kind;
     if (!says.firstChild) says.innerHTML = '<svg class="pal" aria-hidden="true"><use/></svg><span></span>';
     setFace(says.querySelector('use'), (b || a) && (b || a).npv >= 0 ? 'palGood' : 'palWorry'); says.lastChild.textContent = verdict;
   }
   // Worked out without being asked: how far each variable goes, alone, before the answer turns. The value shown is rounded to the far side, so trying it really does turn it.
   let flipKey = '';
+  // The short guide on top of the page: each step leads to its part, below the bar that stays on screen.
+  $('guide').onclick = (e) => { const b = e.target.closest('[data-to]'); if (!b) return; const t = $(b.dataset.to), to = t.closest('.desk') || t.closest('section'), bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav')) || 64;
+    scrollTo({ top: to.getBoundingClientRect().top + scrollY - bar - 16, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
   function drawFlips() {
     const base = result.ok && judge().run(model.base, []).result; $('flips').hidden = !base; if (!base) { flipKey = ''; return; }
     const rows = trayRows().filter((f) => f.modes.includes('pct') || f.parts), key = JSON.stringify([curId, eco, base.npv, unit, rows.map((f) => [f.key, f.name, model.base[f.key]])]);
     if (key === flipKey) return; flipKey = key;
-    const good = base.npv >= 0, N = eco ? 'ENPV' : 'NPV', round = (v, up) => { const k = 10 ** (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 3); return (up ? Math.ceil(v * k) : Math.floor(v * k)) / k; };
+    const good = base.npv >= 0, N = eco ? 'ENPV' : 'NPV';
+    // The value printed is the first one, at the decimals shown, that really turns the answer; "ลองค่านี้" uses the same one.
+    const turned = (f, v) => { const r = judge().run(model.base, [Object.assign({ key: f.key }, changeTo(f, typedValue(f, String(v))))]).result; return !!r && (good ? r.npv < 0 && !/^[^1-9]*$/.test(money(r.npv)) : r.npv >= 0); };
+    const counted = (f) => f.integer || /^(แห่ง|เครื่อง|หัว|วัน|คัน)/.test(unitOfRow(f));   // things that come whole
     const all = rows.map((f) => {
       const b = model.base[f.key], p = b ? judge().switching(model.base, f.key, -99, 5000) : null; if (p == null) return { f };
-      const up = p * b > 0, v = round(toShow(f, b * (1 + p / 100)), up);
-      return { f, p, up, v };
-    }), found = all.filter((x) => x.p != null).sort((x, y) => Math.abs(x.p) - Math.abs(y.p)), rest = all.filter((x) => x.p == null), short = (f) => nameOfRow(f).replace(/\s*\([^)]*\)/g, '');
+      const up = p * b > 0, x = toShow(f, b * (1 + p / 100)), a = Math.abs(x), k = counted(f) || a >= 100 ? 1 : a >= 10 ? 10 : a >= 1 ? 100 : 1000;
+      let n = up ? Math.ceil(x * k - 1e-7) : Math.floor(x * k + 1e-7); for (let i = 0; i < 2 && !turned(f, n / k); i++) n += up ? 1 : -1;
+      const v = n / k; return whyNot(f, String(v)) || !turned(f, v) ? { f } : { f, p, up, v };
+    }), found = all.filter((x) => x.p != null).sort((x, y) => Math.abs(x.p) - Math.abs(y.p)), rest = all.filter((x) => x.p == null), short = (f) => nameOfRow(f).replace(/\s*\((?!Peak และ)[^)]*\)/g, '');
     $('flips').className = good ? 'sheet' : 'sheet up';
-    $('flipTitle').textContent = good ? 'เปลี่ยนเท่าไร ' + N + ' ถึงติดลบ' : 'เปลี่ยนเท่าไร ' + N + ' ถึงกลับมาเป็นบวก'; $('flipHead').textContent = good ? N + ' ติดลบเมื่อ' : N + ' เป็นบวกเมื่อ';
-    $('flipNote').textContent = 'คำนวณให้แล้วทีละตัว โดยให้ตัวอื่นเป็นไปตามแผน ตัวที่อยู่บนสุดเปลี่ยนน้อยที่สุดก็พลิกผล';
-    const cell = (label, ...kids) => { const td = el('td', {}, ...kids); td.dataset.label = label; return td; };
-    $('flipRows').replaceChildren(...found.map((x) => { const u = amountUnit(x.f).trim();
-      return el('tr', {}, el('th', { scope: 'row', textContent: short(x.f) }), cell('ตามแผน', grouped(x.f) ? amount(x.f, 1) : plain(+toShow(x.f, model.base[x.f.key]).toFixed(4))),
-        cell($('flipHead').textContent, el('b', { textContent: (x.up ? 'เกิน ' : 'ต่ำกว่า ') + atShare(x.f, 1 + x.p / 100) }), el('small', { textContent: ' ' + u })),
-        cell('เปลี่ยน', (x.p > 0 ? '+' : '') + fmt(x.p, 1) + '%'),
-        el('td', {}, el('button', { textContent: 'ลองค่านี้', 'aria-label': 'ลองค่านี้กับ' + short(x.f), onclick: () => {
+    // NPV is zero exactly where the IRR equals the discount rate, so one list answers for both.
+    const seen = lens(model.engine.run(model.base, []).result), irr = seen && seen.irr != null && !seen.many ? (eco ? 'EIRR' : 'FIRR') + (good ? ' ต่ำกว่า ' : ' ถึง ') + pct(seen.rate) : '', part = (text) => el('span', { className: 'whole', textContent: text });
+    $('flipTitle').replaceChildren(part('เปลี่ยนเท่าไร ' + N + (good ? ' ถึงติดลบ' : ' ถึงกลับมาเป็นบวก')), ...(irr ? [' ', part('และ ' + irr)] : []));
+    $('flipNote').textContent = (irr ? 'ทั้งสองอย่างเกิดที่จุดเดียวกัน ' : '') + 'ลองเปลี่ยนให้แล้วทีละตัว ตัวอื่นยังเป็นไปตามแผน ' + (good ? 'แถบยิ่งสั้น ยิ่งเสี่ยง' : 'แถบยิ่งสั้น ยิ่งใกล้คุ้ม') + ' แถบเต็มคือเปลี่ยน 50% ขึ้นไป';
+    // Three groups by how far each one is from turning the answer; the bar shows that distance, full at 50%.
+    const atTurn = (x) => (grouped(x.f) ? atShare(x.f, 1 + x.v / 100, x.up ? 1 : -1) : counted(x.f) ? plain(x.v) : near(x.v)), unitAfter = (f) => { const u = amountUnit(f).trim(); return u[0] === '%' ? u : '\u00a0' + u; };
+    const row = (x) => { const far = Math.abs(x.p), way = (x.up ? 'เพิ่มขึ้น ' : 'ลดลง ') + fmt(far, 1) + '%', bar = el('i'); bar.style.width = Math.max(3, Math.min(100, far * 2)) + '%';
+      return el('li', {}, el('div', { className: 'who' }, el('b', { textContent: short(x.f) }), el('small', { textContent: 'ตามแผน ' + (grouped(x.f) ? amount(x.f, 1) : plain(+toShow(x.f, model.base[x.f.key]).toFixed(4))) })),
+        el('div', { className: 'far' }, el('span', { textContent: way }), el('s', {}, bar)),
+        el('div', { className: 'turn' }, el('b', { textContent: (x.up ? '≥\u00a0' : '≤\u00a0') + atTurn(x) }), el('small', { textContent: unitAfter(x.f) })),
+        tryButton(x)); };
+    // The result opens under the row that was pressed. Nothing else moves and no trial value is touched until the reader asks for it.
+    const tryButton = (x) => { const b = el('button', { type: 'button', textContent: 'ลองค่านี้' });
+      const close = () => { b.closest('li').querySelector('.tried').remove(); b.textContent = 'ลองค่านี้'; b.setAttribute('aria-expanded', 'false'); };
+      b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'ลองค่านี้กับ' + short(x.f)); b.closeTried = close;
+      b.onclick = () => {
+        if (b.getAttribute('aria-expanded') === 'true') { close(); return; }
+        const other = $('flipRows').querySelector('[aria-expanded=true]'), top = b.getBoundingClientRect().top; if (other) { other.closeTried(); scrollBy(0, b.getBoundingClientRect().top - top); }   // closing one above must not move this row
+        const to = typedValue(x.f, String(x.v)), change = Object.assign({ key: x.f.key }, changeTo(x.f, to)), run = (c) => lens(model.engine.run(model.base, c).result), was = run([]), now = run([change]);
+        if (whyNot(x.f, String(x.v)) || !now) { say('ใช้ค่านี้ไม่ได้'); return; }
+        const rate = (r) => (r.irr != null ? pct(r.irr) : r.many ? 'หลายค่า' : 'ไม่มี'), value = atTurn(x) + unitAfter(x.f), smooth = matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth';
+        const line = (name, f) => el('div', {}, el('dt', { textContent: name }), el('dd', {}, el('span', { textContent: f(was) }), ' → ', el('b', { textContent: f(now) })));
+        const save = el('button', { type: 'button', textContent: 'บันทึกไว้เทียบ', onclick: () => {
+          if (save.dataset.saved) { $('sens').scrollIntoView({ behavior: smooth }); return; }
           if (!cur.sens) cur.sens = FeasSens.defaults(model);
-          cur.sens.changes = []; if (!setValue(x.f, String(x.v))) { say('ใช้ค่านี้ไม่ได้'); return; }
-          commit(); refresh(); $('tray').closest('.sheet').scrollIntoView({ block: 'start' }); say('ใส่ค่าใหม่ของ' + short(x.f) + 'แล้ว');
-        } }))); }));
-    $('flipRest').textContent = rest.length ? 'เปลี่ยนตัวเดียวแล้วผลไม่พลิก: ' + rest.map((x) => short(x.f)).join(', ') : '';
+          cur.sens.cases.push({ name: short(x.f) + ' ' + value, note: '', changes: [clone(change)] }); commit(); refresh(); say('บันทึกไว้เทียบแล้ว');
+          save.dataset.saved = 1; save.textContent = 'บันทึกแล้ว ดูตารางเทียบ';
+        } });
+        const edit = el('button', { type: 'button', textContent: 'ปรับตัวเลขต่อเอง', onclick: () => {
+          if (!cur.sens) cur.sens = FeasSens.defaults(model);
+          cur.sens.changes = [clone(change)]; commit(); refresh();
+          const field = $('tray').querySelector('[data-key="' + x.f.key + '"]'); field.scrollIntoView({ behavior: smooth, block: 'center' }); if (matchMedia('(pointer:fine)').matches) field.focus({ preventScroll: true });
+          say('ใส่ค่าให้แล้วในช่องสี ปรับต่อได้เลย');
+        } });
+        const box = el('div', { className: now.npv < 0 ? 'tried bad' : 'tried' }, el('p', {}, el('b', { textContent: 'ถ้า' + short(x.f) + (x.up ? ' เพิ่มเป็น ' : ' ลดเหลือ ') + value + ' ' + (now.npv < 0 ? 'โครงการจะเริ่มไม่คุ้ม' : 'โครงการจะเริ่มคุ้ม') })),
+          el('dl', {}, line(N + ' (' + unit.name + ')', (r) => money(r.npv)), line(eco ? 'EIRR' : 'FIRR', rate), line('ระยะเวลาคืนทุน', (r) => yearsText(r.payback))),
+          el('p', { className: 'mute', textContent: 'เป็นการลองเท่านั้น แผนของคุณไม่ถูกแก้' }), el('div', { className: 'row' }, save, edit));
+        box.setAttribute('role', 'status'); b.closest('li').append(box); b.textContent = 'ปิดผล'; b.setAttribute('aria-expanded', 'true');
+        const low = box.getBoundingClientRect().bottom - (innerHeight - 90); if (low > 0) scrollBy({ top: low, behavior: smooth });   // only as far as needed to see it
+      };
+      return b; };
+    const both = (link) => N + link + (good ? 'ติดลบ' : 'เป็นบวก') + (irr ? ' และ ' + irr : '');   // what happens at the turn, in both figures
+    const tiers = [['near', good ? 'เสี่ยงมาก' : 'ใกล้คุ้มที่สุด', 'เปลี่ยนไม่ถึง 10% ' + both(' ก็'), 0, 10], ['mid', good ? 'เสี่ยงปานกลาง' : 'ต้องเปลี่ยนพอสมควร', 'เปลี่ยน 10–25% ' + both(' จึง'), 10, 25], ['wide', good ? 'เสี่ยงน้อย' : 'ต้องเปลี่ยนมาก', 'ต้องเปลี่ยนเกิน 25% ' + both(' จึง'), 25, Infinity]];
+    $('flipRows').replaceChildren(...tiers.flatMap(([cls, title, note, from, to]) => { const list = found.filter((x) => Math.abs(x.p) >= from && Math.abs(x.p) < to);
+      return list.length ? [el('section', { className: cls }, el('h3', {}, title, el('small', { textContent: note })), el('ul', {}, ...list.map(row)))] : []; }));
+    $('flipRest').replaceChildren(...(rest.length ? [(good ? 'เปลี่ยนตัวนี้ตัวเดียว โครงการก็ยังคุ้ม: ' : 'เปลี่ยนตัวนี้ตัวเดียว โครงการก็ยังไม่คุ้ม: ') + rest.map((x) => short(x.f)).join(', '), el('br')] : []), ...(found.length ? ['แบ่งกลุ่มที่ 10% และ 25% เป็นเกณฑ์ที่เว็บนี้ตั้งเอง ไม่ใช่มาตรฐานทางการ และไม่ได้บอกว่ามีโอกาสเกิดขึ้นแค่ไหน'] : []));
   }
   $('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
   addEventListener('resize', sizeName);
@@ -987,6 +1114,7 @@
     drawTry(); drawFlips();
     const ok = result.ok, wrong = ok && !!$('tray').querySelector('.typing [aria-invalid=true]'), fresh = ok && !wrong && isNew();
     $('after').hidden = !fresh;
+    [...$('s-save').elements].forEach((x) => { x.disabled = !fresh; });   // nothing to save until a number is changed
     $('result').classList.toggle('changed', fresh);
     if (!ok) { $('verdict').textContent = 'ยังคำนวณไม่ได้'; $('verdict').className = 'low'; $('result').tBodies[0].replaceChildren(); $('caution').textContent = ''; $('impact').hidden = true; trial = null; drawTrial(); return; }
     const run = (c) => model.engine.run(model.base, c).result, a0 = run([]), b0 = wrong ? null : fresh ? run(changesNow()) : a0, a = lens(a0), b = lens(b0), none = '–';
@@ -1061,7 +1189,7 @@
       return [cells('sum', name, pick(A[kind]), pick(B[kind]), good), ...rows.map((l) => cells('', l.name, l.x, l.y, good))];
     };
     $('amounts').tBodies[0].replaceChildren(...group('revenue', 'รายได้', 1), ...group('opex', 'ค่าใช้จ่ายดำเนินงาน', -1), ...group('capex', 'เงินลงทุน', -1), cells('sum', 'กระแสเงินสดสุทธิ', pick(A.net), pick(B.net), 1),
-      ...(eco && a.econ && b.econ ? [cells('sum', 'ผลประโยชน์ทางเศรษฐกิจ', pick(a.econ.benefits), pick(b.econ.benefits), 1), cells('sum', 'กระแสเงินสดสุทธิ รวมผลประโยชน์', pick(a.econ.flows), pick(b.econ.flows), 1)] : []));
+      ...(eco && a.econ && b.econ ? [cells('sum', harms().length ? 'ผลต่อสังคมสุทธิ' : 'ผลประโยชน์ทางเศรษฐกิจ', pick(a.econ.benefits), pick(b.econ.benefits), 1), cells('sum', 'กระแสเงินสดสุทธิ รวมผล' + (harms().length ? 'ต่อสังคม' : 'ประโยชน์'), pick(a.econ.flows), pick(b.econ.flows), 1)] : []));
     const flat = Math.abs(pick(A.net) - pick(B.net)) < 0.005 && (!eco || Math.abs(pick(a.econ.benefits) - pick(b.econ.benefits)) < 0.005), only = !eco && Math.abs(a.npv - b.npv) < 0.005 && a.econ && b.econ && Math.abs(a.econ.npv - b.econ.npv) >= 0.005;
     $('impactSame').textContent = only ? 'ค่าที่เปลี่ยนมีผลเฉพาะด้านเศรษฐศาสตร์ กด "เศรษฐศาสตร์ (EIRR)" ด้านบนเพื่อดูผล' : impactYear === '' && flat && Math.abs(first - final) >= 0.005 ? 'ยอดเงินรวมไม่เปลี่ยน แต่ ' + NAME + ' เปลี่ยนเพราะเวลาหรืออัตราคิดลดเปลี่ยน' : '';
   }
@@ -1100,7 +1228,7 @@
   function drawChart() {
     const svg = $('svg'), r = shown, W = svg.clientWidth, H = svg.clientHeight;
     if (!W) return;
-    svg.replaceChildren(); $('stop').replaceChildren();
+    svg.replaceChildren(); ['stop', 'stopHead', 'stopSum'].forEach((k) => $(k).replaceChildren());
     if (!r || !r.ok) return;
     const c = r.cumulative, n = c.length - 1, small = W < 700, edge = 34, top = 62, bottom = H - 66;
     const lo = Math.min(...c, 0), hi = Math.max(...c, -lo * 0.6, lo < 0 ? 0 : 1), X = (t) => edge + (t / n) * (W - 2 * edge), Y = (m) => top + ((hi - m) / (hi - lo)) * (bottom - top), ground = Y(0);
@@ -1125,7 +1253,15 @@
     if (c[0]) svg.append(text(X(0) + 20, Y(c[0]) + 6 + (c[1] > c[0] ? 16 : 0), brief(c[0])));
     svg.append(text(X(n) + 10, X(n) - px < 80 && c[n] < hi * 0.75 ? Math.max(18, Math.min(Y(c[n]) - 24, ground - 116)) : Y(c[n]) - 24, brief(c[n]), { 'text-anchor': 'end' }));
     const row = (name, x) => el('div', {}, el('dt', { textContent: name }), el('dd', { className: x < 0 ? 'low' : '', textContent: money(x) }));
-    $('stop').replaceChildren(el('div', {}, el('dd', { textContent: 'ปีที่ ' + at })), row('รายได้', r.revenue[at]), row('ค่าใช้จ่าย', r.opex[at]), ...(r.benefits ? [row('ผลประโยชน์', r.benefits[at])] : []), ...(r.capex[at] ? [row('เงินลงทุน', r.capex[at])] : []), row(r.benefits ? 'สะสม' : 'เงินสดสะสม', c[at]), el('div', { className: 'mute', textContent: 'หน่วย: ' + unit.name }));
+// The chosen year as the sum it is, then what that year does to the running total. The notch points at its place on the chart.
+    const net = c[at] - (at ? c[at - 1] : 0), first = c.findIndex((x, t) => t && x >= 0 && c[t - 1] < 0), sign = (x) => (x < 0 && money(x) !== money(0) ? 'neg' : '');
+    const term = (op, label, x, cls) => el('div', { className: cls || '' }, ...(op ? [el('i', { textContent: op })] : []), el('dt', { textContent: label }), el('dd', { className: sign(x), textContent: money(x) }));
+    const used = [['รายได้', r.revenue[at], '+'], [socName(), r.benefits ? r.benefits[at] : 0, '+'], ['ค่าใช้จ่าย', r.opex[at], '−'], ['เงินลงทุน', r.capex[at], '−']].filter((x) => Math.abs(x[1]) > 1e-9);
+    const state = at === first ? 'คืนทุนในปีนี้' : c[at] >= 0 ? 'คืนทุนแล้ว' : 'ยังไม่คืนทุน';
+    $('stop').parentNode.style.setProperty('--at', X(at) + 'px');
+    $('stopHead').replaceChildren(el('strong', { textContent: 'ปีที่ ' + at }), el('span', { className: c[at] >= 0 ? 'ok' : 'wait', textContent: state }), el('small', { textContent: 'หน่วย: ' + unit.name }));
+    $('stop').replaceChildren(...used.map(([label, x, op], n) => term(n || op === '−' ? op : '', label, x)), term('=', net < 0 ? 'ขาดในปีนี้' : 'เหลือในปีนี้', net, 'total'));
+    $('stopSum').replaceChildren(...(at ? ['สะสมจากปีก่อน ', el('b', { className: sign(c[at - 1]), textContent: money(c[at - 1]) }), ' รวมกับปีนี้แล้ว '] : ['']), 'เงินสดสะสมเป็น ', el('b', { className: sign(c[at]), textContent: money(c[at]) }));
   }
   const goStop = (t) => { stopAt = t; drawChart(); $('svg').querySelector('[data-t="' + t + '"]').focus({ preventScroll: true }); };
   $('svg').addEventListener('click', (e) => { const g = e.target.closest('.st'); if (g) goStop(+g.dataset.t); });
@@ -1145,8 +1281,9 @@
     ids.sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'th'));
     pick.replaceChildren(...[...Object.keys(SAMPLES), ...ids].map((id) => el('option', { value: id, textContent: (SAMPLES[id] ? 'ตัวอย่าง: ' : '') + nameOf(id) })));
     pick.value = curId;
-    $('del').textContent = SAMPLES[curId] ? 'คืนค่าตัวอย่าง' : 'ลบโครงการ';
-    $('del').disabled = !!SAMPLES[curId] && JSON.stringify(cur) === JSON.stringify(original(curId));
+    // A sample can only be put back, so the red delete button shows on the user's own projects alone.
+    $('del').hidden = !!SAMPLES[curId]; $('reset').hidden = !SAMPLES[curId];
+    $('reset').disabled = !!SAMPLES[curId] && JSON.stringify(cur) === JSON.stringify(original(curId));
   }
   function drawAll() { drawInputs(); syncUnits(); refresh(); }
   function open(id) {
@@ -1230,10 +1367,12 @@
     create(p);
   };
   document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
-  $('del').onclick = () => {
+  $('del').onclick = $('reset').onclick = () => {
     const sample = !!SAMPLES[curId];
-    $('delTitle').textContent = sample ? 'คืนค่าโครงการตัวอย่าง' : 'ลบโครงการนี้';
-    $('delText').textContent = sample ? 'สิ่งที่แก้ไว้ในโครงการตัวอย่างจะหายไป' : '"' + cur.name + '" จะถูกลบถาวร';
+    $('dDel').classList.toggle('sample', sample);
+    $('delTitle').textContent = sample ? 'คืนค่าตัวอย่างไหม' : 'ลบโครงการนี้ไหม';
+    $('delName').textContent = cur.name || 'ไม่มีชื่อ';
+    $('delText').textContent = sample ? 'สิ่งที่แก้ไว้จะหายไป' : 'ลบแล้วเอาคืนไม่ได้';
     $('delYes').textContent = sample ? 'คืนค่า' : 'ลบโครงการ';
     $('dDel').showModal();
   };
@@ -1243,6 +1382,7 @@
     delete projects[id]; delete dirty[id];
     queue(id, null);
     open(SAMPLES[id] ? id : SAMPLE);
+    if (!SAMPLES[id]) $('pick').focus({ preventScroll: true });   // the delete button has gone with its project
   };
 
   // ---------- views and menus ----------
@@ -1270,10 +1410,29 @@
     const id = (node.closest('#panes>section') || node.closest('.view')).id;
     if (location.hash === '#' + id) route(); else location.hash = id;
   }
+  // The detail sections of the summary fold on a phone and stay open everywhere else.
+  const phone = matchMedia('(max-width:600px), (max-height:500px) and (pointer:coarse)'), parts = document.querySelectorAll('#summary .more-part');
+  const foldParts = () => parts.forEach((d) => { d.open = !phone.matches; d.classList.toggle('still', !phone.matches); d.firstElementChild.tabIndex = phone.matches ? 0 : -1; });
+  phone.addEventListener('change', foldParts); foldParts();
   addEventListener('hashchange', route);
+  // The mascot at the foot of each input group holds something that belongs to it, and worries when a box there needs fixing.
+  const HOLDS = {
+    general: '<circle r="15" fill="#fff"/><path d="M0-9V0l6 4"/>',
+    invest: '<path d="M-6-16v8M6-16v8M-11-8h22v6c0 7-5 10-11 10s-11-3-11-10zM0 8v9" fill="#ffab7a"/>',
+    income: '<circle r="15" fill="#ffc53d"/><path d="M0-9V9M-5-5h7a3.500 3.500 0 0 1 0 6h-7M-5 1h8a3 3 0 0 1 0 5h-8" stroke-width="2.200"/>',
+    cost: '<path d="M4-17L-11 4h9l-4 14L11-5H2z" fill="#ffd84d"/>',
+    assume: '<rect x="-12" y="-16" width="24" height="32" rx="4" fill="#cfe3f7"/><path d="M-6-9H6" /><path d="M-6 0h.01M0 0h.01M6 0h.01M-6 8h.01M0 8h.01M6 8h.01" stroke-width="4"/>',
+    benefit: '<path d="M-13 13C-17-8-2-17 15-15c2 17-7 32-28 28zM-13 13L5-5" fill="#8fd19a"/>',
+  };
+  function helper(id) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'pal'); s.setAttribute('viewBox', '0 0 140 112'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<use href="#palGood" width="120" height="112"/><g transform="translate(116 88) scale(1.25)">' + (HOLDS[id] || '') + '</g>';
+    return el('div', { className: 'helper' }, s, el('span', { textContent: 'หมวดนี้มีช่องที่ต้องแก้', hidden: true }));
+  }
   document.querySelectorAll('#panes>section').forEach((s) => {
     const next = s.nextElementSibling;
-    s.append(el('div', { className: 'onward' }, el('a', next ? { href: '#' + next.id, textContent: 'ถัดไป: ' + next.querySelector('h2').textContent } : { href: '#summary', textContent: 'ดูสรุป' })));
+    s.append(el('div', { className: 'onward' }, helper(s.id), el('a', next ? { href: '#' + next.id, textContent: 'ถัดไป: ' + next.querySelector('h2').textContent } : { href: '#summary', textContent: 'ดูสรุป' })));
   });
   document.addEventListener('click', (e) => document.querySelectorAll('.menu[open]').forEach((d) => { if (!d.contains(e.target) || e.target.closest('.menu button')) d.open = false; }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { document.querySelectorAll('.menu[open]').forEach((d) => { d.open = false; }); } });
@@ -1320,7 +1479,7 @@
       if (!result.ok) { say('แก้ช่องที่ผิดก่อนจึงจะส่งออกได้'); return; }
       const name = kind === 'pdf' ? 'PDF' : 'Excel';
       $('xlsx').disabled = $('pdf').disabled = $('cashPdf').disabled = true;
-      say('กำลังสร้างไฟล์ ' + name + '…');
+      say('กำลังสร้างไฟล์ ' + name);
       let data;
       try {
         await new Promise((r) => setTimeout(r, 350));   // the sensitivity tables follow an edit by 0.2 s
@@ -1339,8 +1498,8 @@
   const cleanName = (s) => s.replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60) || 'feasibility';
   async function backup(list, name) {
     const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
-    try { await downloads.save({ filename: cleanName(name) + ' ' + day + '.json', data: FeasBackup.write(list, d) }); say('เก็บเป็นไฟล์แล้ว ' + list.length + ' โครงการ'); }
-    catch (e) { say('เก็บเป็นไฟล์ไม่สำเร็จ ลองอีกครั้งได้'); }
+    try { await downloads.save({ filename: cleanName(name) + ' ' + day + '.json', data: FeasBackup.write(list, d) }); say('สำรองเป็นไฟล์แล้ว ' + list.length + ' โครงการ'); }
+    catch (e) { say('สำรองไม่สำเร็จ ลองอีกครั้งได้'); }
   }
   $('backOne').onclick = () => backup([clone(cur)], cur.name);
   $('backAll').onclick = () => {
@@ -1376,7 +1535,7 @@
     });
     open(added[0] || from);
     added.forEach((id) => { dirty[id] = clone(projects[id]); });
-    if (added.length) { say('กำลังบันทึก…'); flush(); location.hash = 'summary'; }
+    if (added.length) { say('กำลังบันทึก'); flush(); location.hash = 'summary'; }
     told(added.length ? 'เพิ่มจากไฟล์แล้ว ' + added.length + ' โครงการ' : 'ไม่มีโครงการใหม่ในไฟล์นี้',
       [...names.slice(0, 10).map((n) => '• ' + n), names.length > 10 ? 'และอีก ' + (names.length - 10) + ' โครงการ' : '', same ? 'ข้าม ' + same + ' โครงการ เพราะมีข้อมูลเหมือนกันอยู่แล้ว' : '', failed ? 'เปิดไม่ได้ ' + failed + ' โครงการ จึงไม่ได้เพิ่ม' : ''].filter(Boolean).join('\n'));
   };
@@ -1388,7 +1547,7 @@
   const LOCAL = 'feas:projects';
   function say(text, action, run) {
     $('statusText').textContent = text;
-    $('status').classList.toggle('rest', !action && (text === savedNote || text === 'กำลังบันทึก…')); // a phone shows only news
+    $('status').classList.toggle('rest', !action && (text === savedNote || text === 'กำลังบันทึก')); // a phone shows only news
     $('retry').hidden = !action;
     if (action) { $('retry').textContent = action; $('retry').onclick = run; }
   }
@@ -1396,7 +1555,7 @@
     projects[curId] = clone(cur);
     dirty[curId] = projects[curId];
     if (!store) return;
-    say('กำลังบันทึก…');
+    say('กำลังบันทึก');
     clearTimeout(timer);
     timer = setTimeout(flush, 700);
   }
@@ -1420,7 +1579,7 @@
     if (next) { queue(id, next.project); return; }
     if (failed) {
       if (project && !dirty[id]) dirty[id] = project;
-      say('บันทึกไม่สำเร็จ งานยังอยู่ในหน้านี้', 'ลองอีกครั้ง', () => { say('กำลังบันทึก…'); project ? flush() : queue(id, null); });
+      say('บันทึกไม่สำเร็จ งานยังอยู่ในหน้านี้', 'ลองอีกครั้ง', () => { say('กำลังบันทึก'); project ? flush() : queue(id, null); });
     } else if (!Object.keys(busy).length && !Object.keys(dirty).length) say(savedNote);
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && store) flush(); });

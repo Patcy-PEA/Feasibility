@@ -237,7 +237,7 @@
 
     const life = whole(project.years, 'years', 1, 60, 1);
     const delay = changes.delayYears || 0;
-    if (!Number.isInteger(delay) || delay < 0) errors.push({ path: 'delayYears', message: 'จำนวนปีที่ล่าช้าต้องเป็นจำนวนเต็ม' });
+    if (!Number.isInteger(delay) || delay < 0) errors.push({ path: 'delayYears', message: 'จำนวนปีที่เริ่มช้าต้องเป็นจำนวนเต็ม' });
     const N = changes.fixedEnd ? life : life + delay;
     const years = Array.from({ length: N + 1 }, (_, t) => t);
     const zeros = () => years.map(() => 0);
@@ -366,7 +366,7 @@
     let r = null;
     try { r = rate(project.discountRate, scope); } catch (e) { /* reported by calculate() */ }
     list.push({ id: 'discountRate', kind: 'discountRate', key: null, label: 'อัตราคิดลด', value: r, unit: '', pct: true });
-    list.push({ id: 'delayYears', kind: 'delayYears', key: null, label: 'เปิดดำเนินการล่าช้า', value: 0, unit: 'ปี', pct: false });
+    list.push({ id: 'delayYears', kind: 'delayYears', key: null, label: 'เริ่มให้บริการช้า', value: 0, unit: 'ปี', pct: false });
     return list;
   }
 

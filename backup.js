@@ -8,7 +8,7 @@
     capex: ['name', 'amount', 'year'],
     revenue: ['name', 'mode', 'qty', 'qtyMax', 'qtyUnit', 'qtyGrowth', 'price', 'priceGrowth', 'start', 'end', 'linkId'],
   };
-  ITEM.opex = ITEM.benefits = ITEM.revenue;
+  ITEM.opex = ITEM.revenue; ITEM.benefits = [...ITEM.revenue, 'side'];
   const CHANGE = ['key', 'mode', 'value', 'item', 'sign', 'name', 'amount', 'growth', 'from', 'to'];
   const METRICS = ['npv', 'irr', 'eirr', 'eirrA', 'enpv', 'enpvA', 'payback'];
 
@@ -32,6 +32,7 @@
       ['key', 'label', 'value', 'unit', 'name', 'amount', 'year', 'qty', 'qtyMax', 'qtyUnit', 'qtyGrowth', 'price', 'priceGrowth', 'start', 'end', 'mode', 'linkId'].forEach((k) => { if (k in o) o[k] = text(o[k]); });
       if (Array.isArray(x.range) && x.range.length === 2 && x.range.every(Number.isFinite)) o.range = x.range.slice();
       if (Array.isArray(x.linkIds)) o.linkIds = strings(x.linkIds);
+      if ('side' in o && o.side !== 'loss') delete o.side;
       if (own.length) o.refs = own;
       return o;
     });
@@ -67,7 +68,7 @@
   function read(source) {
     let data = null;
     try { data = JSON.parse(source); } catch (e) { /* reported below */ }
-    if (!isObject(data) || data.app !== APP || !Array.isArray(data.projects)) bad('ไฟล์นี้เปิดในเว็บนี้ไม่ได้ ใช้ไฟล์ .json ที่ได้จากเมนู "เก็บเป็นไฟล์"');
+    if (!isObject(data) || data.app !== APP || !Array.isArray(data.projects)) bad('ไฟล์นี้เปิดในเว็บนี้ไม่ได้ ใช้ไฟล์ .json ที่ได้จากเมนู "สำรองข้อมูลกันหาย"');
     if (data.version !== VERSION) bad('ไฟล์นี้มาจากเว็บคนละเวอร์ชัน เปิดหน้าเว็บใหม่แล้วลองอีกครั้ง');
     if (!data.projects.length) bad('ไม่มีโครงการในไฟล์นี้');
     if (data.projects.length > MAX_PROJECTS) bad('ไฟล์นี้มีโครงการมากเกินไป เปิดได้ครั้งละไม่เกิน ' + MAX_PROJECTS + ' โครงการ');

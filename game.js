@@ -26,10 +26,26 @@
   const shuffle = (list) => { for (let i = list.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
 
   /* ---------- clothes, drawn on the mascot's own 140-wide grid ---------- */
-  const TORSO = 'M50 104c-8 10-9 24-8 39h56c1-15 0-29-8-39z', CAP = $('palCap').innerHTML;
+  const TORSO = 'M49 98c-10 9-16 23-15 36 1 13 13 18 36 18s35-5 36-18c1-13-5-27-15-36z', TOP = 'M49 98c-10 9-16 22-15 35 0 4 1 6 2 8 11 5 57 5 68 0 1-2 2-4 2-8 1-13-5-26-15-35z', CAP = $('palCap').innerHTML;
+  $('palBody').parentNode.insertAdjacentHTML('beforeend', '<clipPath id="palTop"><path d="' + TOP + '"/></clipPath>');
+  const shirt = (fill, print) => '<path d="' + TOP + '" fill="' + fill + '"/><g clip-path="url(#palTop)">' + print + '</g><path d="' + TOP + '"/>';
+  const toy = (name, more) => '<g transform="translate(116 126) ' + (more || '') + '">' + ART[name] + '</g>';
   const puffs = (list, fill) => '<g fill="' + fill + '">' + list.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + c[2] + '"/>').join('') + '</g><g stroke="none" fill="' + fill + '">' + list.map((c) => '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + (c[2] - 1.4) + '"/>').join('') + '</g>';
   const both = (path, more) => '<g ' + more + '><path d="' + path + '"/><path transform="matrix(-1 0 0 1 140 0)" d="' + path + '"/></g>';
   const CLOTHES = {
+    fur: { name: 'สีขน', first: 'white', items: {
+      white: { name: 'ขาวนวล', price: 0, fur: '#ffffff' },
+      cream: { name: 'ครีม', price: 30, fur: '#ffe6bd', muzzle: '#48403f', nose: '#1a1313', lip: '#ffe6bd' },
+      black: { name: 'ดำ', price: 60, fur: '#50545d', brow: '#f3e6d2', belly: '#ffffff33' },
+      patch: { name: 'ขาวแต้มน้ำตาล', price: 60, fur: '#ffffff', spot: '#d49a6a' },
+      caramel: { name: 'คาราเมล', price: 60, fur: '#e8b27c' },
+      cow: { name: 'ลายวัวนม', price: 90, fur: '#ffffff', spot: '#75808d' },
+      blue: { name: 'เทาฟ้า', price: 90, fur: '#b9c8d8' },
+      cocoa: { name: 'โกโก้', price: 120, fur: '#b58a6c' },
+      tiger: { name: 'ลายเสือ', price: 120, fur: '#454850', stripe: '#f3d9ad', brow: '#f3d9ad', muzzle: '#f3d9ad', belly: '#ffffff26' },
+      pink: { name: 'สายไหม', price: 160, fur: '#ffcfe0', spot: '#bfe3fb' },
+      gold: { name: 'น้องทอง', price: 280, fur: '#ffd968', spot: '#ffeeb0' },
+    } },
     hair: { name: 'วิกและหมวก', first: 'cap', items: {
       none: { name: 'ไม่ใส่', price: 0, art: '' },
       cap: { name: 'หมวกสายฟ้า', price: 0, art: CAP },
@@ -42,12 +58,12 @@
     } },
     shirt: { name: 'เสื้อ', first: 'none', items: {
       none: { name: 'ไม่ใส่', price: 0, art: '' },
-      stripe: { name: 'ลายทะเล', price: 40, arm: '#5b9fe0', art: '<path d="' + TORSO + '" fill="#fff"/><path d="M45 116h50M43 126h54M43 136h54" stroke="#3b82cf" stroke-width="5" stroke-linecap="butt"/><path d="' + TORSO + '"/>' },
-      hoodie: { name: 'ฮู้ดเขียวมิ้นต์', price: 80, arm: '#7fd3bd', art: '<path d="' + TORSO + '" fill="#7fd3bd"/><path d="M55 141l4-13h22l4 13" stroke-width="2.200"/><path d="M63 108v12M77 108v12" stroke="#fff" stroke-width="3"/>' },
-      flower: { name: 'ลายดอกสงกรานต์', price: 100, arm: '#ff8f6b', art: '<path d="' + TORSO + '" fill="#ff8f6b"/><g stroke="none">' + [[54, 118], [84, 114], [70, 130], [90, 133], [51, 135]].map((c) => '<g fill="#fff"><circle cx="' + (c[0] - 3) + '" cy="' + c[1] + '" r="3"/><circle cx="' + (c[0] + 3) + '" cy="' + c[1] + '" r="3"/><circle cx="' + c[0] + '" cy="' + (c[1] - 3) + '" r="3"/><circle cx="' + c[0] + '" cy="' + (c[1] + 3) + '" r="3"/></g><circle cx="' + c[0] + '" cy="' + c[1] + '" r="2" fill="#ffd23d"/>').join('') + '</g>' },
-      vest: { name: 'เสื้อช่างไฟ', price: 120, arm: '#4a5f8f', art: '<path d="' + TORSO + '" fill="#ff8a3c"/><path d="M56 106v36M84 106v36M43 129h54" stroke="#f6f3a8" stroke-width="5" stroke-linecap="butt"/><path d="M70 106v37" stroke-width="2"/><path d="' + TORSO + '"/>' },
-      suit: { name: 'สูทผู้บริหาร', price: 180, arm: '#3f5173', art: '<path d="' + TORSO + '" fill="#3f5173"/><path d="M56 105l14 27 14-27z" fill="#fff" stroke-width="2"/><path d="M70 109l-5 5 5 17 5-17z" fill="#e0525f" stroke-width="2"/>' },
-      hero: { name: 'ฮีโร่ผ้าคลุม', price: 250, arm: '#4f7fe0', back: '<path d="M52 106c-22 12-34 32-33 48 15-6 33-7 51-5 18-2 36-1 51 5 1-16-11-36-33-48z" fill="#e0525f"/>', art: '<path d="' + TORSO + '" fill="#4f7fe0"/><path d="M73 111l-12 15h8l-3 12 13-17h-8z" fill="#ffd23d" stroke-width="2"/>' },
+      stripe: { name: 'ลายทะเล', price: 40, arm: '#5b9fe0', art: shirt('#fff', '<path d="M30 116h80M30 126h80M30 136h80" stroke="#3b82cf" stroke-width="5" stroke-linecap="butt"/>') },
+      hoodie: { name: 'ฮู้ดเขียวมิ้นต์', price: 80, arm: '#7fd3bd', art: shirt('#7fd3bd', '<path d="M53 146l4-17h26l4 17" stroke-width="2.200"/><path d="M63 108v12M77 108v12" stroke="#fff" stroke-width="3"/>') },
+      flower: { name: 'ลายดอกสงกรานต์', price: 100, arm: '#ff8f6b', art: shirt('#ff8f6b', '<g stroke="none">' + [[56, 119], [84, 116], [70, 130], [92, 133], [49, 135]].map((c) => '<g fill="#fff"><circle cx="' + (c[0] - 3) + '" cy="' + c[1] + '" r="3"/><circle cx="' + (c[0] + 3) + '" cy="' + c[1] + '" r="3"/><circle cx="' + c[0] + '" cy="' + (c[1] - 3) + '" r="3"/><circle cx="' + c[0] + '" cy="' + (c[1] + 3) + '" r="3"/></g><circle cx="' + c[0] + '" cy="' + c[1] + '" r="2" fill="#ffd23d"/>').join('') + '</g>') },
+      vest: { name: 'เสื้อช่างไฟ', price: 120, arm: '#4a5f8f', art: shirt('#ff8a3c', '<path d="M54 100v48M86 100v48M30 129h80" stroke="#f6f3a8" stroke-width="5" stroke-linecap="butt"/><path d="M70 100v48" stroke-width="2"/>') },
+      suit: { name: 'สูทผู้บริหาร', price: 180, arm: '#3f5173', art: shirt('#3f5173', '<path d="M54 100l16 33 16-33z" fill="#fff" stroke-width="2"/><path d="M70 109l-5 5 5 18 5-18z" fill="#e0525f" stroke-width="2"/><path d="M70 133v14" stroke-width="2"/>') },
+      hero: { name: 'ฮีโร่ผ้าคลุม', price: 250, arm: '#4f7fe0', back: '<path d="M50 102c-24 12-37 32-36 52 16-5 36-6 56-4 20-2 40-1 56 4 1-20-12-40-36-52z" fill="#e0525f"/>', art: shirt('#4f7fe0', '<path d="M73 112l-12 15h8l-3 12 13-17h-8z" fill="#ffd23d" stroke-width="2"/>') },
     } },
     eyes: { name: 'แว่น', first: 'none', items: {
       none: { name: 'ไม่ใส่', price: 0, art: '' },
@@ -56,14 +72,31 @@
       love: { name: 'แว่นหัวใจ', price: 130, art: both('M45 84C23 70 26 51 36 51c5 0 8 3 9 7 1-4 4-7 9-7 10 0 13 19-9 33z', 'fill="#ff7d9ddd"') + '<path d="M61 61c6-3 12-3 18 0"/>' },
     } },
   };
+  CLOTHES.toy = { name: 'ของเล่น', first: 'none', items: {
+    none: { name: 'ไม่ถือ', price: 0, art: '' },
+    ball: { name: 'ลูกบอล', price: 30, art: toy('ball', 'scale(.95)') },
+    bone: { name: 'กระดูก', price: 40, art: toy('bone', 'rotate(-35) scale(1.15)') },
+    duck: { name: 'เป็ดยาง', price: 70, art: '<g transform="translate(116 125)"><path d="M-14 3c0 9 7 13 15 13 10 0 16-6 15-16-5 3-9 3-12 1 3-3 4-6 4-9 0-7-5-11-11-11S-13-14-13-8c0 4 2 6 4 8-3 0-5 1-5 3z" fill="#ffd84d" stroke-width="2.500"/><path d="M-13-9l-8 3 8 4z" fill="#ff9a56" stroke-width="2"/><circle cx="-5" cy="-10" r="1.800" fill="#3a2a2a" stroke="none"/></g>' },
+    car: { name: 'รถ EV จิ๋ว', price: 90, art: toy('car', 'scale(1.05)') },
+    plug: { name: 'หัวชาร์จ', price: 110, art: toy('plug', 'rotate(20)') },
+    teddy: { name: 'ตุ๊กตาหมี', price: 150, art: '<g transform="translate(117 124)" fill="#c99468" stroke-width="2.300"><circle cx="-8" cy="-15" r="4.500"/><circle cx="8" cy="-15" r="4.500"/><ellipse cy="10" rx="10" ry="11"/><circle cy="-7" r="12"/><ellipse cy="-3" rx="5" ry="4" fill="#f3d9bd" stroke-width="1.600"/><g fill="#3a2a2a" stroke="none"><circle cx="-5" cy="-9" r="1.600"/><circle cx="5" cy="-9" r="1.600"/><circle cy="-4" r="1.600"/></g></g>' },
+    wand: { name: 'คทาสายฟ้า', price: 220, art: '<path d="M102 142L114 116" stroke="#8f73d6" stroke-width="5"/><g transform="translate(118 103) rotate(12) scale(.85)">' + ART.bolt + '</g>' },
+  } };
   const SLOTS = Object.keys(CLOTHES);
   const thing = (slot, id) => CLOTHES[slot].items[id] || CLOTHES[slot].items[CLOTHES[slot].first];
-  const LIMB = 'M50 109c-11 4-17 14-15 23 1 6 10 6 12 0 1-6 3-10 7-13z';
-  const body = (shirt) => { const s = thing('shirt', shirt); return (s.back || '') + '<path d="M95 142c17 4 27-10 19-24-2 8-9 12-21 10z" fill="#fff"/><g fill="#fff"><rect class="foot" x="46" y="141" width="22" height="17" rx="8.500"/><rect class="foot" x="72" y="141" width="22" height="17" rx="8.500"/><path d="' + TORSO + '"/></g>' + s.art + both(LIMB, 'fill="' + (s.arm || '#fff') + '"'); };
+  const LIMB = 'M46 106c-10 4-17 14-17 24 0 9 13 10 15 1 1-6 4-10 8-13';
+  const paw = (x) => '<circle class="fur" cx="' + x + '" cy="131" r="7.500"/>', foot = (x) => '<g class="foot"><ellipse class="fur" cx="' + x + '" cy="151" rx="14" ry="8.500"/><path d="M' + (x - 4) + ' 152v5M' + (x + 4) + ' 152v5" stroke-width="2"/></g>';
+  const body = (w) => {
+    const s = thing('shirt', w.shirt), arm = s.arm ? 'fill="' + s.arm + '"' : 'class="fur"';
+    return (s.back || '') + '<path class="fur" d="M40 143c-15 3-25-9-18-20 3-5 10-3 9 3-1 4 3 7 9 6z"/><path class="fur" d="' + TORSO + '"/>' + (s.art || '<ellipse class="belly" cx="70" cy="130" rx="19" ry="16" stroke="none"/><path class="stripe" d="M59 121c7 3 15 3 22 0M56 130c9 4 19 4 28 0M61 139c6 2 12 2 18 0"/>') + foot(53) + foot(87) + both(LIMB, arm) + (s.arm ? '' : both('M35 115l7 4M31 123l6 2', 'class="stripe"')) + paw(36) + thing('toy', w.toy).art + paw(104);
+  };
   /* a drawing that carries its own clothes, for the dressing room and the crowned mascot in the petting game */
   const bare = (() => { const g = $('palBody').cloneNode(true); g.querySelector('#palCap').remove(); return g.innerHTML; })();
   const looks = $('palGood').cloneNode(true); looks.querySelectorAll('use').forEach((u) => u.remove());
-  const dressed = (w, view) => '<svg class="pal" viewBox="' + view + '" aria-hidden="true">' + (w.shirt === undefined ? '' : body(w.shirt)) + bare + thing('hair', w.hair).art + looks.innerHTML + thing('eyes', w.eyes).art + '</svg>';
+  /* a coat only names the colours it changes; the page's styles hold the usual ones */
+  const COAT = ['fur', 'spot', 'stripe', 'muzzle', 'nose', 'lip', 'brow', 'belly'];
+  const coat = (w) => { const f = thing('fur', w.fur); return COAT.map((k) => '--' + k + ':' + (f[k] || 'initial')).join(';'); };
+  const dressed = (w, view) => '<svg class="pal" style="' + coat(w) + '" viewBox="' + view + '" aria-hidden="true">' + (w.shirt === undefined ? '' : body(w)) + bare + thing('hair', w.hair).art + looks.innerHTML + thing('eyes', w.eyes).art + '</svg>';
   const FULL = '6 -14 128 176', HEAD = '4 -14 132 130';
 
   /* ---------- what is remembered ---------- */
@@ -75,7 +108,7 @@
   const points = (all) => isFinite(all.points) && all.points >= 0 ? +all.points : GAMES.reduce((s, g) => s + (mine(g, all).best || 0), 0);
   const owns = (all, slot, id) => thing(slot, id).price === 0 || (Array.isArray(all.own) && all.own.includes(slot + ':' + id));
   const worn = (all) => Object.fromEntries(SLOTS.map((s) => { const id = all.wear && all.wear[s]; return [s, id && CLOTHES[s].items[id] && owns(all, s, id) ? id : CLOTHES[s].first]; }));
-  function dress(w) { $('palCap').innerHTML = thing('hair', w.hair).art; $('palWear').innerHTML = thing('eyes', w.eyes).art; $('gameBody').innerHTML = body(w.shirt); }
+  function dress(w) { $('palCap').innerHTML = thing('hair', w.hair).art; $('palWear').innerHTML = thing('eyes', w.eyes).art; $('gameBody').innerHTML = body(w); const f = thing('fur', w.fur); COAT.forEach((k) => (f[k] ? document.body.style.setProperty('--' + k, f[k]) : document.body.style.removeProperty('--' + k))); }
 
   /* ---------- the stage ---------- */
   const tree = (x, s) => '<g transform="translate(' + x + ' 372) scale(' + s + ')"><path d="M-5 0h10v-26H-5z" fill="#b98a5e"/><circle cy="-46" r="28" fill="#a9d9a0"/></g>';
@@ -282,8 +315,8 @@
     const ids = Object.keys(CLOTHES[tab].items), was = [...$('shopList').children].indexOf(document.activeElement);
     $('shopList').className = tab; $('shopList').replaceChildren(...ids.map((id) => {
       const i = thing(tab, id), mineNow = owns(all, tab, id), b = document.createElement('button'); b.type = 'button';
-      const bit = tab === 'shirt' ? { hair: on.hair, eyes: on.eyes, shirt: id } : Object.assign({ hair: on.hair, eyes: on.eyes }, { [tab]: id });
-      b.innerHTML = dressed(bit, tab === 'shirt' ? FULL : HEAD) + '<b>' + i.name + '</b><span>' + (on[tab] === id ? 'ใส่อยู่' : !i.price ? 'ฟรี' : mineNow ? 'มีแล้ว' : i.price + ' แต้ม') + '</span>';
+      const whole = tab === 'shirt' || tab === 'toy', bit = Object.assign({ fur: on.fur, hair: on.hair, eyes: on.eyes }, whole ? { shirt: on.shirt, toy: tab === 'shirt' ? 'none' : on.toy } : {}, { [tab]: id });
+      b.innerHTML = dressed(bit, whole ? FULL : HEAD) + '<b>' + i.name + '</b><span>' + (on[tab] === id ? 'ใส่อยู่' : !i.price ? 'ฟรี' : mineNow ? 'มีแล้ว' : i.price + ' แต้ม') + '</span>';
       b.className = (on[tab] === id ? 'on' : '') + (mineNow ? '' : ' locked'); b.setAttribute('aria-pressed', trying ? trying === id : on[tab] === id);
       b.onclick = () => { if (mineNow) { trying = null; const now = read(); now.points = points(now); now.wear = Object.assign(worn(now), { [tab]: id }); save(now); dress(worn(now)); } else trying = id; mirror(); };
       return b;

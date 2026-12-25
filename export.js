@@ -40,6 +40,8 @@
     };
     return { set, rate, scf, lines, total, plain: version(1), adjusted: version(scf) };
   }
+  const harm = (project) => (project.benefits || []).some((l) => l.side === 'loss');
+  const mateName = (t) => (t && t.oneWayMate ? t.oneWayMate[0][0] : '');   // the partner table's own figure, IRR beside NPV
   const NOECO = 'ไม่ได้แสดง EIRR และ ENPV เพราะข้อมูลผลประโยชน์ทางเศรษฐศาสตร์ยังมีช่องที่ต้องแก้';
   // Ids of the revenue lines whose quantity a line follows.
   const linked = (project, l) => (l.linkIds ? l.linkIds : l.linkId === 'all' ? project.revenue.filter((x) => x.mode !== 'fixed').map((x) => x.id) : [l.linkId]);
@@ -76,7 +78,7 @@
     const header = (ws, row, names, right) => names.forEach((n, i) => put(ws, col(i + 1) + row, n, null, right && right.includes(i) ? RIGHT : HEAD));
 
     // Assumptions: every formula elsewhere points at these cells.
-    title(va, 'สมมติฐาน', 'ตัวเลขสีน้ำเงินแก้ไขได้ ผลลัพธ์ทุกชีตจะคำนวณใหม่ ยกเว้นชีตความอ่อนไหว');
+    title(va, 'สมมติฐาน', 'ตัวเลขสีน้ำเงินแก้ไขได้ ผลลัพธ์ทุกชีตจะคำนวณใหม่ ยกเว้นชีต Sensitivity');
     header(va, 3, ['รายการ', 'ชื่อย่อ', 'ค่า', 'หน่วย'], [2]);
     const refs = {};
     (project.vars || []).forEach((v, i) => {
@@ -117,7 +119,7 @@
     const growth = (cell, source) => (blank(source) ? put(li, cell, 0, PCT, INPUT) : field(li, cell, source, PCT, true));
     [['capex', 'เงินลงทุน'], ['revenue', 'รายได้'], ['opex', 'ค่าใช้จ่าย'], ...(eco ? [['benefits', 'ผลประโยชน์']] : [])].forEach(([g, kind]) => (project[g] || []).forEach((l) => {
       at[l.id] = n;
-      put(li, 'A' + n, l.name || ''); put(li, 'B' + n, kind);
+      put(li, 'A' + n, l.name || ''); put(li, 'B' + n, l.side === 'loss' ? 'ผลเสียต่อสังคม' : kind);
       if (g === 'capex') {
         put(li, 'C' + n, 'จ่ายครั้งเดียว'); field(li, 'H' + n, l.amount, MONEY); year('J' + n, l.year, 0);
       } else {
@@ -207,7 +209,7 @@
     // Economic case: same columns and year row as the cash flow, so the line formulas read alike.
     let ecoRows = null;
     if (ec) {
-      title(ec, 'กระแสเงินสดทางเศรษฐศาสตร์', 'หน่วย: บาท ผลประโยชน์ = รายได้ + ผลประโยชน์ภายนอก แถวต้นทุน × SCF เป็นค่าเปรียบเทียบตามคู่มือ สศช.');
+      title(ec, 'กระแสเงินสดทางเศรษฐศาสตร์', 'หน่วย: บาท ผลประโยชน์ = รายได้ + ผลประโยชน์ภายนอก' + (harm(project) ? ' − ผลเสียต่อสังคม' : '') + ' แถวต้นทุน × SCF เป็นค่าเปรียบเทียบตามคู่มือ สศช.');
       header(ec, 3, ['ปีที่']);
       r.years.forEach((t) => put(ec, C[t] + 3, t, '0', HEAD));
       let e = 4;
@@ -222,7 +224,7 @@
       eco.lines.forEach(({ line: l, values }) => line(l.name || '', (c) => {
         const q = l.mode === 'link' ? '(' + linked(project, l).filter((id) => qty[id]).map((id) => own(c, qty[id])).concat('0').join('+') + ')*' + L('D', l.id) + '*'
           : l.mode !== 'unit' ? '' : (blank(l.qtyMax) ? L('D', l.id) + grow('F', l.id, c) : 'MIN(' + L('D', l.id) + grow('F', l.id, c) + ',' + L('G', l.id) + ')') + '*';
-        return active(l.id, c, q + L('H', l.id) + grow('I', l.id, c));
+        return (l.side === 'loss' ? '0-' : '') + active(l.id, c, q + L('H', l.id) + grow('I', l.id, c));
       }, values));
       const all = line('รวมผลประโยชน์', (c) => total(first, e - 2, c), eco.total, true);
       const cost = line('เงินลงทุนและค่าใช้จ่าย', (c) => own(c, op) + '+' + own(c, cx), r.years.map((t) => 0 - r.opex[t] - r.capex[t]));
@@ -269,10 +271,10 @@
     }
 
     // Sensitivity: values as worked out by the app.
-    const T = [['กรณีที่บันทึกไว้', tables && tables.cases], ['เปลี่ยนทีละปัจจัย', tables && tables.oneWay], ['เปลี่ยนสองปัจจัยพร้อมกัน', tables && tables.twoWay]].filter((x) => x[1]);
+    const T = [['เทียบผลที่เคยลองไว้', tables && tables.cases], ['เปลี่ยนทีละตัว', tables && tables.oneWay], ['เปลี่ยนทีละตัว: ' + mateName(tables), tables && tables.oneWayMate], ['เปลี่ยนสองตัวพร้อมกัน', tables && tables.twoWay], ['เปลี่ยนสองตัวพร้อมกัน: ' + mateName(tables), tables && tables.twoWayMate]].filter((x) => x[1]);
     if (T.length) {
-      const se = wb.addWorksheet('ความอ่อนไหว', { views: [{ showGridLines: false }] });
-      title(se, 'การวิเคราะห์ความอ่อนไหว', 'ค่า ณ เวลาส่งออก ไม่คำนวณใหม่เมื่อแก้สมมติฐานในไฟล์นี้ IRR มีหน่วยเป็นร้อยละ');
+      const se = wb.addWorksheet('Sensitivity', { views: [{ showGridLines: false }] });
+      title(se, 'ผลวิเคราะห์ Sensitivity', 'ค่า ณ เวลาส่งออก ไม่คำนวณใหม่เมื่อแก้สมมติฐานในไฟล์นี้ IRR มีหน่วยเป็นร้อยละ');
       let q = 4;
       T.forEach(([name, rows]) => {
         put(se, 'A' + q++, name, null, { font: { bold: true, size: 12 } });
@@ -372,11 +374,11 @@
     };
 
     const found = economics(project, r), eco = found && !found.errors ? found : null;
-    const box = (cells, fill) => ({ table: { widths: cells.map(() => '*'), body: [cells.map((c, i) => (i ? c : Object.assign(c, { fillColor: fill })))] }, layout: { hLineColor: () => '#d9dfda', vLineColor: () => '#d9dfda', hLineWidth: () => 0.7, vLineWidth: () => 0.7 }, margin: [0, 4, 0, 8] });
+    const box = (cells) => ({ table: { widths: cells.map(() => '*'), body: [cells] }, layout: { hLineColor: () => '#d9dfda', vLineColor: () => '#d9dfda', hLineWidth: () => 0.7, vLineWidth: () => 0.7 }, margin: [0, 4, 0, 8] });
     const alone = only === 'cash';
     const add = (list) => list.reduce((out, x) => out.concat((out.length ? out[out.length - 1] : 0) + x), []);
     let series = null, front = {
-      title: 'ทางการเงิน', verdict: verdict(r), fill: '#dceff7', N: 'NPV', npv: r.npv, R: 'FIRR', irr: r, payback: r.payback, later: r.discountedPayback, bcr: r.bcr, rate: r.discountRate, chart: r, color: '#1f6f9c',
+      title: 'ทางการเงิน', verdict: verdict(r), N: 'NPV', npv: r.npv, R: 'FIRR', irr: r, payback: r.payback, later: r.discountedPayback, bcr: r.bcr, rate: r.discountRate, chart: r, color: '#1f6f9c',
       other: eco && 'ผลทางเศรษฐศาสตร์: ENPV ' + money(eco.plain.npv) + ' EIRR ' + (eco.plain.irr == null ? irrText(eco.plain) : pct(eco.plain.irr)) + ' ที่อัตราคิดลด ' + pct(eco.rate),
     };
     if (eco) {
@@ -384,7 +386,7 @@
       series = { years: r.years, cumulative: add(flows), cumulativePv: add(off(flows)) };
       const cost = sum(off(r.years.map((t) => r.capex[t] + r.opex[t]))), good = eco.plain.npv >= 0;
       if (social) front = {
-        title: 'ทางเศรษฐศาสตร์', verdict: (good ? 'คุ้มค่าทางเศรษฐศาสตร์ เพราะ ENPV ไม่ติดลบ' : 'ไม่คุ้มค่าทางเศรษฐศาสตร์ เพราะ ENPV ติดลบ') + ' ตามสมมติฐานชุดนี้', fill: '#dff0e2',
+        title: 'ทางเศรษฐศาสตร์', verdict: (good ? 'คุ้มค่าทางเศรษฐศาสตร์ เพราะ ENPV ไม่ติดลบ' : 'ไม่คุ้มค่าทางเศรษฐศาสตร์ เพราะ ENPV ติดลบ') + ' ตามสมมติฐานชุดนี้',
         N: 'ENPV', npv: eco.plain.npv, R: 'EIRR', irr: eco.plain, payback: E.payback(flows), later: E.payback(off(flows)), bcr: cost > 0 ? sum(off(eco.total)) / cost : null, rate: eco.rate, chart: series, color: '#007a3d',
         other: 'ผลทางการเงิน: NPV ' + money(r.npv) + ' FIRR ' + (r.irr == null ? irrText(r) : pct(r.irr)) + ' ที่อัตราคิดลด ' + pct(r.discountRate),
       };
@@ -396,7 +398,7 @@
       h('บทสรุปผู้บริหาร'),
       p(front.verdict, { bold: true }),
       box([key(front.N, money(front.npv)), key(front.R, front.irr.irr == null ? wrap(irrText(front.irr)) : pct(front.irr.irr)),
-        key('ระยะเวลาคืนทุน', wrap(span(front.payback))), key('คืนทุนแบบคิดลด', wrap(span(front.later))), key('B/C Ratio', front.bcr == null ? '–' : fmt(front.bcr, 2))], front.fill),
+        key('ระยะเวลาคืนทุน', wrap(span(front.payback))), key('คืนทุนแบบคิดลด', wrap(span(front.later))), key('B/C Ratio', front.bcr == null ? '–' : fmt(front.bcr, 2))]),
       ...(front.other ? [p(front.other)] : []),
       ...r.warnings.concat(found && found.errors ? NOECO : []).map((w) => p('ข้อสังเกต: ' + w)),
       p('อายุโครงการ ' + (r.years.length - 1) + ' ปี อัตราคิดลด ' + pct(front.rate) + ' เงินลงทุนรวม ' + money(r.capexTotal) + ' ' + unit.name),
@@ -435,7 +437,7 @@
     ];
     const wide = unit.div === 1 && Math.max(...rows.map(([, v, , f]) => (f ? 0 : Math.max(...v.map(Math.abs))))) >= 1e6;
     const per = wide ? 11 : 12;
-    const pages = (name, note, keys, fill, series, color, rows) => {
+    const pages = (name, note, keys, series, color, rows) => {
       const split = r.years.length > per;
       const lines = rows.reduce((k, [t]) => k + (String(t).length > 30 ? 2 : 1), 1);
       const room = Math.min(210, 511 - 155 - lines * ROW);   // what the table leaves for the chart on the same page
@@ -449,7 +451,7 @@
         { svg: chart(series, unit, 761, height, color), width: 761, margin: [0, 2, 0, 2] }, laterNote(series === r ? 'NPV' : 'ENPV')];
       const table = (ys) => grid([128, ...ys.map(() => '*')], [[th('ปีที่'), ...ys.map((t) => num(String(t), { bold: true }))], ...rows.map(([t, v, bold, f]) => [{ text: wrap(t), bold: !!bold }, ...ys.map((y) => num(f ? v[y].toFixed(4) : money(v[y]), { bold: !!bold }))])], wide ? 7.2 : 8, { layout: TIGHT, margin: [0, 2, 0, 0] });
       const info = p('หน่วย: ' + unit.name + ' ค่าติดลบคือเงินจ่ายออก ' + note, { fontSize: 9 });
-      top(name); content.push(info, box(keys, fill));
+      top(name); content.push(info, box(keys));
       if (!split && room >= 67) { content.push(...drawing(room), table(r.years)); return; }
       content.push(...drawing(300));
       for (let from = 0; from < r.years.length; from += per) {
@@ -459,10 +461,10 @@
       }
     };
     const irrOf = (v) => (v.irr == null ? wrap(irrText(v)) : pct(v.irr));
-    pages('กระแสเงินสดรายปีทางการเงิน', 'อัตราคิดลด ' + pct(r.discountRate), [key('NPV (' + unit.name + ')', money(r.npv)), key('FIRR', irrOf(r)), key('ระยะเวลาคืนทุน', wrap(span(r.payback))), key('คืนทุนแบบคิดลด', wrap(span(r.discountedPayback))), key('B/C Ratio', r.bcr == null ? '–' : fmt(r.bcr, 2))], '#dceff7', r, '#1f6f9c', rows);
+    pages('กระแสเงินสดรายปีทางการเงิน', 'อัตราคิดลด ' + pct(r.discountRate), [key('NPV (' + unit.name + ')', money(r.npv)), key('FIRR', irrOf(r)), key('ระยะเวลาคืนทุน', wrap(span(r.payback))), key('คืนทุนแบบคิดลด', wrap(span(r.discountedPayback))), key('B/C Ratio', r.bcr == null ? '–' : fmt(r.bcr, 2))], r, '#1f6f9c', rows);
     if (eco) {
       const flows = eco.plain.flows;
-      pages('กระแสเงินสดรายปีทางเศรษฐศาสตร์', 'อัตราคิดลด ' + pct(eco.rate), [key('ENPV (' + unit.name + ')', money(eco.plain.npv)), key('EIRR', irrOf(eco.plain)), key('ENPV ต้นทุน × ' + plain(eco.scf) + ' (เปรียบเทียบ)', money(eco.adjusted.npv)), key('EIRR ต้นทุน × ' + plain(eco.scf) + ' (เปรียบเทียบ)', irrOf(eco.adjusted))], '#dff0e2', series, '#007a3d', [
+      pages('กระแสเงินสดรายปีทางเศรษฐศาสตร์', 'อัตราคิดลด ' + pct(eco.rate), [key('ENPV (' + unit.name + ')', money(eco.plain.npv)), key('EIRR', irrOf(eco.plain)), key('ENPV ต้นทุน × ' + plain(eco.scf) + ' (เปรียบเทียบ)', money(eco.adjusted.npv)), key('EIRR ต้นทุน × ' + plain(eco.scf) + ' (เปรียบเทียบ)', irrOf(eco.adjusted))], series, '#007a3d', [
         ['รายได้', r.revenue], ...eco.lines.map((l) => [l.line.name || '', l.values]), ['รวมผลประโยชน์', eco.total, 1],
         ['เงินลงทุนและค่าใช้จ่าย', r.years.map((t) => 0 - r.opex[t] - r.capex[t])],
         ['สุทธิ (ต้นทุนตามที่กรอก)', flows, 1], ['สุทธิสะสม', series.cumulative], ['สุทธิสะสมหลังคิดลด', series.cumulativePv, 1],
@@ -479,20 +481,20 @@
     if (eco) {
       const row = (name, v) => [wrap(name), num(money(v.npv)), num(v.irr == null ? wrap(irrText(v)) : pct(v.irr))];
       content.push(portrait('การวิเคราะห์ทางเศรษฐศาสตร์'),
-        p('ผลประโยชน์ทางเศรษฐศาสตร์คือรายได้รวมกับผลประโยชน์ภายนอก คิดลดที่ ' + pct(eco.rate) + ' ผลหลักใช้ต้นทุนตามที่กรอก อีกแถวเป็นค่าเปรียบเทียบ'),
+        p('ผลประโยชน์ทางเศรษฐศาสตร์คือรายได้รวมกับผลประโยชน์ภายนอก' + (harm(project) ? ' หักด้วยผลเสียต่อสังคม' : '') + ' คิดลดที่ ' + pct(eco.rate) + ' ผลหลักใช้ต้นทุนตามที่กรอก อีกแถวเป็นค่าเปรียบเทียบ'),
         grid(['*', 100, 80], [[th('วิธีคิดต้นทุน'), th('ENPV (' + unit.name + ')', 1), th('EIRR', 1)], row('ต้นทุนตามที่กรอก', eco.plain), row('ต้นทุน × ' + plain(eco.scf) + ' ตามคู่มือ สศช. (เปรียบเทียบ)', eco.adjusted)]),
-        grid(['*', 170, 80, 50, 40], [[th('ผลประโยชน์ภายนอก'), th('วิธีคิด'), th('มูลค่าต่อหน่วย / ปีแรก', 1), th('เพิ่มขึ้น', 1), th('ปีที่', 1)],
-          ...project.benefits.map((l) => [wrap(l.name || ''), wrap(l.mode === 'link' ? 'ตามปริมาณ: ' + linkName(project, l) : MODE[l.mode]), num(shown(l.price)), num(shown(l.priceGrowth, true)), num(when(l))])], 8.5));
+        grid(['*', 170, 80, 50, 40], [[th(harm(project) ? 'ผลดีและผลเสียต่อสังคม' : 'ผลประโยชน์ภายนอก'), th('วิธีคิด'), th('มูลค่าต่อหน่วย / ปีแรก', 1), th('เพิ่มขึ้น', 1), th('ปีที่', 1)],
+          ...project.benefits.map((l) => [wrap((l.side === 'loss' ? 'หัก ' : '') + (l.name || '')), wrap(l.mode === 'link' ? 'ตามปริมาณ: ' + linkName(project, l) : MODE[l.mode]), num(shown(l.price)), num(shown(l.priceGrowth, true)), num(when(l))])], 8.5));
       if (!blank(eco.set.note)) content.push(p('ที่มา: ' + eco.set.note));
     }
     if (S.cases && S.cases.length > 1) {
       const H = S.cases[0], notes = S.cases.slice(1).some((c) => c[c.length - 1]);
       const cols = H.map((_, i) => i).filter((i) => notes || i < H.length - 1);
-      content.push(portrait('กรณีที่บันทึกไว้'), grid(cols.map((i) => (i === 0 ? 70 : i === 1 || i === H.length - 1 ? '*' : i === 2 ? 58 : 42)),
+      content.push(portrait('เทียบผลที่เคยลองไว้'), grid(cols.map((i) => (i === 0 ? 70 : i === 1 || i === H.length - 1 ? '*' : i === 2 ? 58 : 42)),
         [cols.map((i) => ({ text: inUnit(H[i]), bold: true, alignment: i > 1 && i < H.length - 1 ? 'right' : 'left' })),
           ...S.cases.slice(1).map((c) => cols.map((i) => (i > 1 && i < H.length - 1 ? num(cell(c[i], H[i]), { noWrap: typeof c[i] === 'number' }) : wrap(c[i]))))], 8.5));
     }
-    [['ความอ่อนไหวเมื่อเปลี่ยนทีละปัจจัย', S.oneWay], ['ความอ่อนไหวเมื่อเปลี่ยนสองปัจจัยพร้อมกัน', S.twoWay]].forEach(([name, t]) => {
+    [['ผลวิเคราะห์ Sensitivity เปลี่ยนทีละตัว', S.oneWay], ['ผลวิเคราะห์ Sensitivity เปลี่ยนทีละตัว: ' + mateName(S), S.oneWayMate], ['ผลวิเคราะห์ Sensitivity เปลี่ยนสองตัวพร้อมกัน', S.twoWay], ['ผลวิเคราะห์ Sensitivity เปลี่ยนสองตัวพร้อมกัน: ' + mateName(S), S.twoWayMate]].forEach(([name, t]) => {
       if (!t) return;
       const n = t[0].length;
       content.push({ unbreakable: t.length < 20, stack: [Object.assign(portrait(name), {}), grid([130, ...Array(n - 1).fill('*')],
