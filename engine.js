@@ -99,6 +99,7 @@
     return { value, literal };
   }
 
+  const NOT_NUMBER = 'กรอกเป็นตัวเลข เช่น 1,000,000';
   function evaluate(source, scope) {
     if (typeof source === 'number') {
       if (!Number.isFinite(source)) throw new Error('ไม่ใช่ตัวเลข');
@@ -107,7 +108,7 @@
     const r = parse(source, {
       number: (n) => n,
       name: (id) => {
-        if (!scope || !Object.prototype.hasOwnProperty.call(scope, id)) throw new Error('ไม่พบสมมติฐานชื่อ ' + id);
+        if (!scope || !Object.prototype.hasOwnProperty.call(scope, id)) throw Object.assign(new Error('ไม่รู้จัก "' + id + '" กรอกเป็นตัวเลข หรือใช้ชื่อย่อจากหน้าค่าที่ใช้ในการคำนวณ'), { unknown: true });
         return scope[id];
       },
       negate: (a) => -a,
@@ -174,6 +175,18 @@
     return negative ? at : null;
   }
 
+  // Assumptions of the station model that have a natural range, in the numbers people type (22.5 = 22.5%).
+  const FROM_ZERO = ['hubs', 'chargers', 'hours', 'kWh', 'investment', 'peak_price', 'offpeak_price', 'power_base', 'om_rate', 'land_lease'];
+  function limits(v) {
+    if (v.pct && ['UR', 'UR_max', 'peak_share'].includes(v.key)) return { min: 0, max: 100 };
+    if (['workdays', 'holidays'].includes(v.key)) return { min: 0, max: 366 };
+    return FROM_ZERO.includes(v.key) ? { min: 0 } : {};
+  }
+  function outside(x, l) {
+    if ((l.min == null || x >= l.min - 1e-9) && (l.max == null || x <= l.max + 1e-9)) return '';
+    return l.max == null ? 'ต้องไม่ติดลบ' : 'ต้องอยู่ระหว่าง ' + l.min + ' ถึง ' + l.max;
+  }
+
   function buildScope(project, changes, errors) {
     const scope = {};
     (project.vars || []).forEach((v) => {
@@ -191,8 +204,10 @@
         if (changes.vars && v.key in changes.vars) x = changes.vars[v.key];
         if (changes.varScale && v.key in changes.varScale) x *= changes.varScale[v.key];
         scope[v.key] = x;
-      } catch (e) {
-        errors.push({ path, message: e.message });
+        const wrong = outside(v.pct ? x * 100 : x, limits(v));
+        if (wrong) errors.push({ path, message: wrong });
+      } catch (e) { // an assumption is a plain number, so any name in it is a slip
+        errors.push({ path, message: e.unknown ? NOT_NUMBER : e.message });
         scope[v.key] = 0;
       }
     });
@@ -204,7 +219,7 @@
     const scale = Object.assign({ capex: 1, revenue: 1, opex: 1 }, changes.scale);
     const lineScale = changes.lineScale || {};
     const errors = [], warnings = [];
-    const scope = buildScope(project, changes, errors);
+    const scope = buildScope(project, changes, errors), clear = !errors.length; // a bad assumption is named once, not again in every line it feeds
     const field = (fn, source, path) => {
       try { return fn(source, scope); } catch (e) { errors.push({ path, message: e.message }); return 0; }
     };
@@ -228,7 +243,8 @@
     const zeros = () => years.map(() => 0);
     let r = pct(project.discountRate, 'discountRate');
     if (changes.discountRate !== undefined) r = changes.discountRate;
-    if (r <= -1) errors.push({ path: 'discountRate', message: 'อัตราคิดลดต้องมากกว่า -100%' });
+    const badRate = outside(r * 100, { min: 0, max: 100 });
+    if (badRate) errors.push({ path: 'discountRate', message: badRate });
 
     const sizeOf = (l) => (l.id in lineScale ? lineScale[l.id] : 1);
     const capexLines = (project.capex || []).map((l) => {
@@ -259,8 +275,8 @@
       const qty = num(l.qty, p + 'qty');
       const g = growth(l.qtyGrowth, p + 'qtyGrowth');
       const max = l.qtyMax === '' || l.qtyMax == null ? Infinity : num(l.qtyMax, p + 'qtyMax');
-      if (qty < 0) errors.push({ path: p + 'qty', message: 'ปริมาณติดลบ ตรวจสัดส่วนที่ใช้ในสูตร' });
-      if (max < 0) errors.push({ path: p + 'qtyMax', message: 'เพดานปริมาณติดลบ' });
+      if (qty < 0 && clear) errors.push({ path: p + 'qty', message: 'ปริมาณติดลบ ตรวจสัดส่วนที่ใช้ในสูตร' });
+      if (max < 0 && clear) errors.push({ path: p + 'qtyMax', message: 'เพดานปริมาณติดลบ' });
       let from = null;
       const q = series(l, p, (n, t) => {
         const want = qty * Math.pow(1 + g, n);
@@ -354,7 +370,7 @@
     return list;
   }
 
-  const api = { calculate, inputs, parse, evaluate, rate, renameIn, npv, irrs, payback };
+  const api = { calculate, inputs, parse, evaluate, rate, limits, renameIn, npv, irrs, payback };
   root.FeasEngine = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

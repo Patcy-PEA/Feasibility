@@ -64,13 +64,15 @@
     /* Percent change in one factor that brings NPV to zero, nearest to today; null if none in range. */
     function switching(base, key, lo = -99, hi = 400) {
       const npv = p => { const r = run(base, [pct(key, p)]).result; return r ? r.npv : null; };
-      const zero = npv(0);
+      const zero = npv(0), f = byKey[key], reach = v => (v / base[key] - 1) * 100;
+      if (f && f.min != null && base[key] > 0) lo = Math.max(lo, reach(f.min)); // stay where the factor may go
+      if (f && f.max != null && base[key] > 0) hi = Math.min(hi, reach(f.max));
       if (zero === null || !base[key]) return null;
       if (zero === 0) return 0;
       const search = sign => {
         let dir = sign * scan;
         let prev = 0;
-        for (let p = dir; prev !== (sign < 0 ? lo : hi); p += dir *= 1.5) { // wider steps further out
+        for (let p = dir; prev !== (sign < 0 ? lo : hi) && (sign < 0 ? lo < 0 : hi > 0); p += dir *= 1.5) { // wider steps further out
           p = Math.max(lo, Math.min(hi, p));
           const v = npv(p);
           if (v === null) return null;

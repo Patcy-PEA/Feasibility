@@ -74,7 +74,7 @@ label{display:block;font-size:var(--t3);color:var(--mute)}label input,label sele
 .cell details summary{display:inline-block;list-style:none;min-height:32px;line-height:32px;border:0;background:none;padding:0;font-size:var(--t3);color:var(--mute);text-decoration:underline;text-underline-offset:4px}.cell summary::-webkit-details-marker{display:none}.cell details:not([open]){display:none}.cell details summary{pointer-events:none;text-decoration:none}.cell .own{display:grid;gap:8px;padding:12px;border-radius:var(--r-field);background:var(--soft);margin:4px 0 8px}
 .item{border:1px solid var(--line);border-radius:var(--r-sheet);margin-bottom:12px}.item[open]{border-color:var(--mute)}
 .item>summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 18px;align-items:center;min-height:66px;padding:10px 22px;list-style:none;border:0;background:none;border-radius:var(--r-sheet)}.item>summary::-webkit-details-marker{display:none}.item>summary b{font-size:var(--t2)}.item>summary i{font-style:normal;color:var(--go);font-weight:600}.item>summary i::after{content:"แก้ไข"}.item[open]>summary i::after{content:"ปิด"}
-.part{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 20px;border-top:1px solid var(--line);margin:0 22px;padding:18px 0 14px}.part h4{margin:0;font-size:var(--t3);font-weight:600}
+.part{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 20px;border-top:1px solid var(--line);margin:0 22px;padding:18px 0 14px}.part h3{margin:0;font-size:var(--t3);font-weight:600}
 .fields{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}.w2,.w3{grid-column:span 4}.w4,.w5,.w6{grid-column:span 6}.w8,.w12{grid-column:1/-1}
 .item footer{display:flex;justify-content:flex-end;margin:0 22px;border-top:1px solid var(--line);padding:6px 0}
 [data-add]{margin-top:4px;font-weight:600;color:var(--go)!important}
@@ -215,7 +215,7 @@ body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.
 #riskKey{display:flex;flex-wrap:wrap;gap:6px 22px;margin:14px 0 0!important;color:var(--mute)}#riskKey[hidden]{display:none}#riskKey span{display:inline-flex;align-items:center;gap:8px}#riskKey :is(i,u){width:22px;height:10px;border-radius:5px;background:var(--track)}#riskKey u{background:var(--track-low)}#riskKey s{width:16px;height:16px;border-radius:50%;border:4px solid var(--ink);background:#fff}
 #risks{list-style:none;margin:18px 0 0;padding:6px 28px}#risks li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) 130px;gap:12px 36px;align-items:center;padding:22px 0}#risks li+li{border-top:1px solid var(--line)}#risks li>div:first-child{display:grid;gap:4px}#risks li>div>b{font-weight:400}#risks strong{font-size:var(--t2);font-weight:600;line-height:1.4;text-wrap:balance}#risks span{color:var(--mute)}#risks li>p{margin:0;text-align:right;color:var(--mute)}#risks li>p b{display:block;color:var(--ink);font-size:var(--t1);line-height:1.3;font-variant-numeric:tabular-nums}
 .track{position:relative;height:14px;border-radius:7px;background:var(--track-low)}.track>*{position:absolute}.track i{top:0;bottom:0;background:var(--track);border-radius:7px}.track u{top:-7px;bottom:-7px;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink)}.track s{left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:5px solid var(--ink);background:#fff}
-#adviceLead{margin-top:24px;padding:22px 28px 24px}#adviceLead b{font-size:var(--t2);font-weight:600}#adviceLead p{max-width:none;line-height:1.75}#advice td b{display:block;font-size:var(--t2);font-weight:600;font-variant-numeric:tabular-nums}#advice td b.low,#adviceAll b.low{color:var(--low)}#advice small{display:block;font-size:var(--t3);color:var(--mute)}#advice :is(td,p) a{color:var(--go)}#summary :is(.topics,.trial table){width:calc(100% - 28px);margin-inline:14px}#advice .topics{margin-top:38px!important}#advice thead th{width:22%}#advice thead th:nth-child(2){width:36%}#advice thead th:nth-child(3){width:24%}#advice thead th:last-child{width:18%}#adviceAll{font-size:var(--t2);line-height:1.6;max-width:none}#advice{scroll-margin-top:90px}
+#adviceLead{margin-top:24px;padding:22px 28px 24px}#adviceLead b{font-size:var(--t2);font-weight:600}#adviceLead p{max-width:none;line-height:1.75}#advice td b{display:block;font-size:var(--t2);font-weight:600;font-variant-numeric:tabular-nums}#advice td b.low,#adviceAll b.low{color:var(--low)}#advice small{display:block;font-size:var(--t3);color:var(--mute)}#advice :is(td,p) a{color:var(--go)}#summary :is(.topics,.trial table){width:calc(100% - 28px);margin-inline:14px}#advice .topics{margin-top:38px!important}#advice thead th{width:22%}#advice thead th:nth-child(2){width:36%}#advice thead th:nth-child(3){width:24%}#advice thead th:last-child{width:18%}#adviceAll{max-width:none}#advice{scroll-margin-top:90px}
 #prose{margin-top:20px;padding:34px 40px 38px}#prose p{margin:0;max-width:46em;font-size:17px;line-height:1.95;text-wrap:pretty}#prose p+p{margin-top:16px}#prose p:first-child{font-size:var(--t2);font-weight:600;line-height:1.6}#prose b{font-weight:600}
 #remarks .how{justify-self:start;min-height:44px;margin:-4px 0 -12px;padding:0;border:0;background:none;color:var(--go);font-weight:600;text-align:left}
 body[data-case=firr]{--soil:#eef6fd}body[data-case=eirr]{--soil:#eff8ee}
@@ -292,7 +292,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 @media(max-width:600px){nav svg{display:none}#project{grid-template-columns:minmax(0,1fr) auto}#new{white-space:nowrap}}
 @media(min-width:601px) and (max-width:1179px){#project{grid-template-columns:minmax(0,1fr) auto}#caseBar{position:static;height:auto;margin-top:0;pointer-events:auto}}
 /* a narrower column in the middle of the page; the yearly table keeps more width because it has a column per year */
-@media(min-width:861px){.wrap{--pad:clamp(48px,6vw,110px);max-width:calc(980px + 2*var(--pad))!important;margin-inline:auto!important;padding-inline:var(--pad)!important}#cashflow .wrap{--pad:clamp(40px,4vw,110px);max-width:calc(1120px + 2*var(--pad))!important}}
+@media(min-width:861px){.wrap{--pad:clamp(48px,6vw,110px);max-width:calc(980px + 2*var(--pad))!important;margin-inline:auto!important;padding-inline:var(--pad)!important}}
 /* Sensitivity: the variables and their result are one white sheet, so the verdict reads as part of the content */
 #sensitivity .sheet.desk{background:#fff;border-radius:22px;box-shadow:0 0 0 1.5px var(--line);margin-block:18px 28px}#sensitivity .sheet .answer{background:#fff}#sensitivity .sheet.desk #verdict{line-height:1.3;margin:0 0 6px}#sensitivity #verdict:not(.low){color:var(--go)}
 @media(min-width:861px){#sensitivity .sheet.desk{margin-inline:-30px;padding-inline:30px;column-gap:48px}#sensitivity .sheet.desk>section{padding-block:28px 32px}}
@@ -301,8 +301,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 #s-rank .s-bar{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 190px;gap:4px 28px;padding:14px 0}#s-rank .s-bar b{display:block;font-weight:600}#s-rank .s-bar small{display:block;font-size:var(--t3);color:var(--mute)}#s-rank .s-bar small.low{color:var(--low)}#s-rank .s-track{height:16px}#s-rank .s-track i{top:0;left:0;height:16px;border-radius:8px;background:var(--track-low)}#tables .s-set>label{max-width:300px}#grid .late{margin-top:28px}
 @media(max-width:860px){#s-rank .s-bar{grid-template-columns:minmax(0,1fr) auto}#s-rank .s-bar .s-track{grid-row:2}}
 @media(max-width:860px){#sensitivity .sheet.desk{margin-inline:-12px;padding-inline:12px}#sensitivity .sheet .answer{border-radius:22px 22px 0 0}}
-#flips{padding:20px 0 40px!important}#flips[hidden]{display:none}#flips table{margin:14px 0 10px}#flips :is(th,td){text-align:right;padding:9px 0 9px 16px}#flips :is(th,td):first-child{text-align:left;padding-left:0}#flips tbody th{font-weight:400;color:var(--ink)}#flips td b{font-weight:600;color:var(--low)}#flips.up td b{color:#007a3d}#flips small{font-size:var(--t3);color:var(--mute)}#flips .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:600px){#flips :is(th,td):is(:nth-child(2),:nth-child(4)),#flips td small{display:none}#flips tbody th{white-space:normal}#flips :is(th,td){padding-left:10px}#flips button{padding-inline:12px}}
+#flips{padding:20px 0 40px!important}#flips[hidden]{display:none}#flips table{margin:14px 0 10px}#flips :is(th,td){text-align:right;padding:9px 0 9px 16px}#flips :is(th,td):first-child{text-align:left;padding-left:0}#flips tbody th{font-weight:400;color:var(--ink)}#flips td b{font-weight:600;color:var(--low)}#flips.up td b{color:#007a3d}#flips small{font-size:var(--t3);color:var(--mute)}
 #s-cases :is(th,td){text-align:right;vertical-align:top;padding:14px 0 14px 20px;white-space:nowrap}#s-cases :is(th,td):first-child{text-align:left;padding-left:0;white-space:normal;width:46%}#s-cases td{font-weight:600}#s-cases td.low{color:var(--low)}#s-cases b{display:block;font-weight:600}#s-cases small{display:block;font-size:var(--t3);font-weight:400;color:var(--mute);line-height:1.6}#s-cases tr.has td{border-bottom:0;padding-bottom:6px}#s-cases tr.has+tr td{padding-top:4px;font-weight:400}#s-cases input{width:100%}#s-cases button+button{margin-left:10px}
 .joint,#s-rank .s-bar span small{display:block;font-size:var(--t3);color:var(--mute);line-height:1.5}
 /* the result has its own soft, rounded frame inside the white sheet */
@@ -339,8 +338,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 .cell{position:relative}.cell>.refs:has(>.none:only-child){position:absolute;grid-area:1/1/2/2;align-self:end;justify-self:end;z-index:2}.cell:has(>.refs>.none:only-child)>label>.with{padding-right:40px}.cell:has(>.refs>.none:only-child){margin-bottom:20px}#tray td:has(>.none){position:relative;padding-right:38px}#tray .src-open.none{position:absolute;top:6px;right:0}
 /* the drawings stay in the outer margins, never behind words */
 @media(max-width:1499px){body{background-image:none!important}}
-@media(min-width:1500px){#lock{background:linear-gradient(90deg,transparent,var(--bg) 40px calc(100% - 40px),transparent) 50% 0/min(100% - 72px,1140px) 100% no-repeat}#lock:has(#cashflow:not([hidden])){background-size:min(100% - 40px,1260px) 100%}}
-@media(min-width:861px){#lock:has(#cashflow:not([hidden])) #title{--pad:clamp(40px,4vw,110px);max-width:calc(1120px + 2*var(--pad))!important}}
+@media(min-width:1500px){#lock{background:linear-gradient(90deg,transparent,var(--bg) 40px calc(100% - 40px),transparent) 50% 0/min(100% - 72px,1140px) 100% no-repeat}#lock:has(#cashflow:not([hidden])){background-size:min(100% - 40px,1420px) 100%}}
 @media(max-width:860px){#cash .name{width:auto;min-width:136px;max-width:136px}#wrapUp{padding-block:32px 8px}#inputs #panes{margin:16px -8px 0;padding:22px 18px 24px}}
 @media(max-width:600px){.ab,#undo span{display:none}#undo{padding:0;width:46px;color:var(--ink)}#undo svg{display:block;margin:auto}
 #top{flex-wrap:nowrap;gap:6px}#caseBar{order:0;flex:1 1 auto}.seg button{padding:0 8px;white-space:nowrap}#top .menu>summary{padding-inline:12px}.menu summary::after{margin-left:8px}#title{padding-top:12px}
@@ -373,12 +371,38 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 #shopList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#shopList button{display:grid;justify-items:center;align-content:start;gap:2px;padding:8px 4px 10px;border-radius:14px;background:#fff;line-height:1.35}#shopList .pal{width:72px;height:70px;margin-bottom:2px}#shopList.shirt .pal{height:99px}#shopList b{font-weight:600}#shopList span{color:var(--mute)}#shopList .on{background:#e3f5ea;border-color:#4f9c6c}#shopList [aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
 @media(prefers-reduced-motion:no-preference){.run .foot{animation:trot .3s linear infinite alternate}.run .foot+.foot{animation-direction:alternate-reverse}@keyframes trot{from{transform:translate(-4px,0)}to{transform:translate(4px,-6px)}}}
 /* the menu, one heading for each kind of action */
-#top .menu>div{left:auto;right:0;width:248px;padding:4px 8px 8px;background:#fff;border-radius:14px;box-shadow:0 10px 28px #17211b1f}#top .menu section{padding:10px 0 6px}#top .menu section+section{border-top:1px solid var(--line)}#top .menu section:not(:has(button:not([hidden]))){display:none}#top .menu h2{margin:0;padding:0 12px 2px;font-size:var(--t3);font-weight:600;color:var(--mute)}#top .menu section button{display:block;width:100%;min-height:44px;padding:0 12px;border-radius:8px}#top .menu section button[hidden]{display:none}#top .menu section p{margin:0;padding:0 12px 4px;font-size:15px;line-height:1.5;color:var(--mute)}@media(min-width:601px) and (max-width:1179px){#project{grid-template-columns:minmax(0,1fr) auto auto}}@media(max-width:600px){#project{grid-template-columns:1fr 1fr}#pick{grid-column:1/-1}#project button{padding-inline:4px;white-space:nowrap}}
+#top .menu>div{left:auto;right:0;width:248px;padding:4px 8px 8px;background:#fff;border-radius:14px;box-shadow:0 10px 28px #17211b1f}#top .menu section{padding:10px 0 6px}#top .menu section+section{border-top:1px solid var(--line)}#top .menu section:not(:has(button:not([hidden]))){display:none}#top .menu section>strong{display:block;margin:0;padding:0 12px 2px;font-size:var(--t3);font-weight:600;color:var(--mute)}#top .menu section button{display:block;width:100%;min-height:44px;padding:0 12px;border-radius:8px}#top .menu section button[hidden]{display:none}#top .menu section p{margin:0;padding:0 12px 4px;font-size:15px;line-height:1.5;color:var(--mute)}@media(min-width:601px) and (max-width:1179px){#project{grid-template-columns:minmax(0,1fr) auto auto}}@media(max-width:600px){#project{grid-template-columns:1fr 1fr}#pick{grid-column:1/-1}#project button{padding-inline:4px;white-space:nowrap}}
 #acts{display:flex;gap:8px;flex:none}#top #acts .menu{margin-left:0}#export summary{gap:8px}#export svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#top #export>div{left:auto;right:0;width:176px;padding:6px}#export>div button{min-height:46px;padding:0 14px;border-radius:8px}#export>div button[hidden]{display:none}#lock:has(#inputs:not([hidden])) #undo:disabled+#acts{margin-left:auto}
 @media(max-width:1179px){#top #acts{margin-left:auto}#lock #top #undo{margin-left:0}}
 @media(max-width:600px){#acts{gap:6px}#export summary{width:46px;padding:0!important;justify-content:center}#export summary span,#top #acts summary::after{display:none}#top:has(#undo:not(:disabled)) .seg button{flex:1 1 auto;padding:0 4px}}@media(max-width:374px){#acts{gap:4px}#top:has(#undo:not(:disabled)) .seg button{padding:0 2px;font-size:14px}}
 /* the mascot holds on to the top of each comparison card */
 .duo{margin-top:92px;row-gap:96px}.duo article{position:relative}.duo .perch{overflow:visible;position:absolute;right:26px;bottom:calc(100% - 9px);width:104px;height:84px;pointer-events:none;fill:none;stroke:#2b3a32;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+/* review 25 Dec: the 15 findings */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}h1.as-h2{font-size:var(--t2);line-height:1.4}
+#lock.broken :is(#marks,#wrapUp,#summary .two,#sensitivity .folds,#sensitivity .desk>section:first-child,#cashBox,#cashHint,#cashflow .folds){display:none!important}
+/* a formula field in words; the formula itself opens on request, and by itself when it holds a mistake */
+.words{display:none}.item:not(.raw) .reads:not(.typed):not(:has([aria-invalid=true],input:focus))>label{display:none}.item:not(.raw) .reads:not(.typed):not(:has([aria-invalid=true],input:focus))>.words{display:grid;gap:4px;justify-items:start}
+.words>span{color:var(--mute)}.words p{margin:0;max-width:none;font-weight:600;color:var(--ink)}.words small{font-size:var(--t3);color:var(--mute);overflow-wrap:anywhere}.words small:empty{display:none}.words button{color:var(--go);min-height:44px;padding:0;margin-top:-6px}
+.item footer{gap:8px}
+.danger{border-color:var(--low);background:var(--low);color:#fff;font-weight:600}.danger:hover:not(:disabled){filter:brightness(1.08)}
+.stop{padding-inline:20px;border-radius:0 0 12px 12px}body[data-case=eirr] :is(.jump a,nav a)[aria-current]{color:#006b35}
+/* which view is on screen, once the switch itself has scrolled away */
+#caseNow{display:none}
+@media(max-width:1179px){#caseNow:not([hidden]){display:inline-flex;align-items:center;align-self:center;flex:none;position:sticky;right:0;margin-left:auto;min-height:44px;padding:0 12px;border-radius:var(--r-pill);border-color:var(--go);background:var(--go-soft);color:var(--go);font-weight:600}body:has(#inputs:not([hidden])) #caseNow{display:none}}
+nav>div{scrollbar-width:none}@media(max-width:600px){nav>div{gap:6px!important;padding-inline:20px 12px!important}#caseNow:not([hidden]){padding:0 10px}nav a:first-child{justify-content:flex-start}}@media(max-width:374px){nav>div{gap:2px!important;padding-inline:12px 8px!important}#caseNow:not([hidden]){padding:0 6px}nav a{font-size:15px}}
+/* what is pressed with a finger is at least 44px */
+@media(max-width:860px),(pointer:coarse){.src-open{min-height:44px}.src-open.none{width:44px;height:44px;margin:-6px -6px -6px 0}.src-open.none::after{inset:0}.ref{display:flex;align-items:center;min-height:44px;margin-top:0}#tray input{min-height:44px}nav a{min-width:44px;justify-content:center}#advice :is(td,p) a{display:inline-flex;align-items:center;min-height:44px}button.quiet{min-width:44px}}
+@media(max-width:600px){
+#flips table,#flips tbody{display:block}#flips thead{display:none}#flips tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}#flips tbody tr:last-child{border-bottom:0}
+#flips tbody :is(th,td){display:block;padding:0;border:0;text-align:left;white-space:normal}#flips tbody th{grid-area:1/1/2/3;font-weight:600}#flips td:last-child{grid-area:1/3/3/4}#flips td:nth-child(3){grid-area:2/1/3/3}#flips td:nth-child(2){grid-area:3/1/4/2;color:var(--mute)}#flips td:nth-child(4){grid-area:3/2/4/4;color:var(--mute)}#flips td:is(:nth-child(2),:nth-child(4))::before{content:attr(data-label) " "}
+#cash .name{min-width:112px;max-width:112px}#table :is(th,td){padding-inline:7px;font-size:14px}#table .name small{font-size:14px}}
+/* the variables get the width they need, so their names stay on one line */
+@media(min-width:861px){#sensitivity .sheet.desk{grid-template-columns:minmax(0,1fr) minmax(0,304px);margin-inline:0;padding-inline:20px;column-gap:20px}#sensitivity .sheet.desk>.answer{padding:20px 18px 22px!important}#result td{padding-left:8px}#s-save input{flex:1 1 100%}#s-save button{flex:1}#tray td,#tray th{padding-inline:5px}#tray td:nth-child(3){width:112px}
+/* every page starts on the same left edge; only the yearly table runs further, to the right */
+#flips table,.scroll,#howBody .scroll{width:auto}#sensitivity :is(#flips table),.view .folds .scroll,#impact .scroll{margin-inline:14px}#sensitivity #flips table{width:calc(100% - 28px)}
+#cash{--more:clamp(0px,(100vw - 248px - 980px)/2 - 40px,140px);margin-right:calc(-1*var(--more))}#cash #cashBox{margin-inline:14px}#cash .name{min-width:180px}}
+@media(min-width:861px) and (max-width:1479px){#cash{margin-right:-34px}#table :is(th,td){padding-inline:7px}#cash .name{min-width:190px}}
 </style>
 </head>
 <body>
@@ -394,16 +418,16 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
   <strong id="brand"><svg class="pal" aria-hidden="true"><use href="#palGood"/></svg>Feasibility Study</strong>
   <div id="project"><select id="pick" aria-label="เลือกโครงการ"></select><button id="new">สร้างโครงการใหม่</button><button id="restore">เปิดไฟล์ที่เก็บไว้</button></div>
   <span id="status" class="mute" role="status"><span id="statusText">กำลังเปิดข้อมูลที่บันทึกไว้…</span><button id="retry" hidden></button></span>
-  <nav aria-label="หน้าหลัก"><div><a href="#summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span data-t="สรุป">สรุป</span></a><a href="#sensitivity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span data-t="Sensitivity">Sensitivity</span></a><a href="#cashflow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg><span data-t="Cash Flow">Cash Flow</span></a><a href="#inputs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg><span data-t="Input">Input</span></a><span id="mini" hidden></span></div></nav>
+  <nav aria-label="หน้าหลัก"><div><a href="#summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span data-t="สรุป">สรุป</span></a><a href="#sensitivity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span data-t="Sensitivity">Sensitivity</span></a><a href="#cashflow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg><span data-t="Cash Flow">Cash Flow</span></a><a href="#inputs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg><span data-t="Input">Input</span></a><span id="mini" hidden></span><button type="button" id="caseNow" hidden></button></div></nav>
 </aside>
 
 <fieldset id="lock" disabled>
 <header id="top">
   <div id="caseBar"><div class="seg" role="group" aria-label="มุมมองการประเมิน"><button id="caseF">การเงิน<span class="ab"> (FIRR)</span></button><button id="caseE">เศรษฐศาสตร์<span class="ab"> (EIRR)</span></button></div><span class="mute" id="caseText"></span></div>
   <button id="undo" aria-label="เลิกทำ" title="เลิกทำ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/></svg><span>เลิกทำ</span></button>
-  <div id="acts"><details class="menu" id="export"><summary aria-label="ส่งออกรายงาน" title="ส่งออกรายงาน"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M4 16v4h16v-4"/></svg><span>ส่งออก</span></summary><div><button id="xlsx" hidden>ไฟล์ Excel</button><button id="pdf" hidden>ไฟล์ PDF</button></div></details><details class="menu"><summary>เมนู</summary><div><section role="group" aria-labelledby="menuA"><h2 id="menuA">โครงการนี้</h2><button id="copy">ทำสำเนา</button><button id="del">ลบโครงการ</button></section><section role="group" aria-labelledby="menuB"><h2 id="menuB">เก็บเป็นไฟล์</h2><p>เว็บจำงานให้เองในเบราว์เซอร์นี้อยู่แล้ว เก็บไฟล์ไว้เผื่อข้อมูลหายหรือย้ายเครื่อง</p><button id="backOne" hidden>เก็บเฉพาะโครงการนี้</button><button id="backAll" hidden>เก็บทุกโครงการ</button></section></div></details></div>
+  <div id="acts"><details class="menu" id="export"><summary aria-label="ส่งออกรายงาน" title="ส่งออกรายงาน"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M4 16v4h16v-4"/></svg><span>ส่งออก</span></summary><div><button id="xlsx" hidden>ไฟล์ Excel</button><button id="pdf" hidden>ไฟล์ PDF</button></div></details><details class="menu"><summary>เมนู</summary><div><section role="group" aria-labelledby="menuA"><strong id="menuA">โครงการนี้</strong><button id="copy">ทำสำเนา</button><button id="del">ลบโครงการ</button></section><section role="group" aria-labelledby="menuB"><strong id="menuB">เก็บเป็นไฟล์</strong><p>เว็บจำงานให้เองในเบราว์เซอร์นี้อยู่แล้ว เก็บไฟล์ไว้เผื่อข้อมูลหายหรือย้ายเครื่อง</p><button id="backOne" hidden>เก็บเฉพาะโครงการนี้</button><button id="backAll" hidden>เก็บทุกโครงการ</button></section></div></details></div>
 </header>
-<div class="wrap" id="title"><textarea id="name" rows="1" aria-label="ชื่อโครงการ" maxlength="120"></textarea><button id="rename" aria-label="แก้ชื่อโครงการ" title="แก้ชื่อโครงการ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg></button><button id="play" type="button" aria-haspopup="dialog" aria-label="เล่นเกมกับน้อง"><svg class="pal" aria-hidden="true"><use href="#palGood"/></svg><span>เล่นกับน้อง</span></button></div>
+<div class="wrap" id="title"><textarea id="name" rows="1" aria-label="ชื่อโครงการ" maxlength="120"></textarea><button id="rename" aria-label="แก้ชื่อโครงการ" title="แก้ชื่อโครงการ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg></button><button id="play" type="button" aria-haspopup="dialog" aria-label="เล่นกับน้อง"><svg class="pal" aria-hidden="true"><use href="#palGood"/></svg><span>เล่นกับน้อง</span></button></div>
 <div class="wrap"><div id="problem" hidden></div></div>
 <div class="wrap" id="noEcon"><h2>ยังไม่ได้ใส่ผลประโยชน์ต่อสังคม</h2><p id="noEconText"></p><button class="main" id="noEconGo"></button></div>
 
@@ -422,7 +446,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
       <svg id="svg" role="group" aria-label="เงินสดสะสมรายปี กดที่ปีหรือใช้ปุ่มลูกศรซ้ายขวาเพื่อดูตัวเลข"></svg>
       <div class="stop"><dl id="stop"></dl></div></section>
     <section class="margins"><h2 id="riskTitle"></h2><p class="mute" id="riskNote"></p><p id="riskKey"><span><s></s>ตามแผน</span><span><i></i>คุ้ม</span><span><u></u>ไม่คุ้ม</span></p><ul id="risks"></ul></section>
-    <section class="proof" id="advice"><h2>ตัวแปรที่สถานีชาร์จควรคิดเพิ่ม</h2><p class="mute">แผนนี้ยังไม่ได้เผื่อเรื่องเหล่านี้ ค่าที่ลองเป็นตัวอย่างสมมติเพื่อดูว่ากระทบแค่ไหน ไม่ใช่ค่าคาดการณ์ และไม่ได้แก้ตัวเลขในแผน</p><div id="adviceLead"></div><p id="adviceAll"></p>
+    <section class="proof" id="advice"><h2>ตัวแปรที่สถานีชาร์จควรคิดเพิ่ม</h2><p class="mute">แผนนี้ยังไม่ได้เผื่อเรื่องเหล่านี้ ค่าที่ลองเป็นตัวอย่างสมมติเพื่อดูว่ากระทบแค่ไหน ไม่ใช่ค่าคาดการณ์ และไม่ได้แก้ตัวเลขในแผน</p><div id="adviceLead"></div><p id="adviceAll">เริ่มหาตัวเลขจริงจากแถวบนสุดของตารางก่อน เพราะกระทบมากที่สุด</p>
     <details class="fold more" id="adviceMore"><summary id="adviceCount"></summary><table class="topics"><thead><tr><th scope="col">ตัวแปร</th><th scope="col">ทำไมต้องคิด</th><th scope="col">ลองสมมติว่า</th><th scope="col" id="adviceNpv"></th></tr></thead><tbody id="adviceRows"></tbody></table></details></section>
     <section class="proof" id="tryout"><h2>ถ้าตัวเลขไม่เป็นไปตามแผน โครงการยังคุ้มไหม</h2><p class="mute"><span id="tryHint"></span>เป็นการลองเท่านั้น ตัวเลขจริงของโครงการไม่ถูกแก้</p>
       <div class="trial"><div id="tryFields"></div>
@@ -433,7 +457,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 </div></div>
 </main>
 
-<main id="sensitivity" class="view" hidden><div class="wrap" style="padding-bottom:56px">
+<main id="sensitivity" class="view" hidden><div class="wrap" style="padding-bottom:56px"><h1 class="sr">Sensitivity</h1>
   <div class="sheet desk">
     <section aria-label="ตัวแปร">
       <h2>เปลี่ยนตัวแปร</h2><p class="mute">พิมพ์ตัวเลขในช่อง "ค่าใหม่" แล้วดูผลได้ทันที ค่าเดิมไม่หาย</p>
@@ -488,7 +512,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 
 <main id="cashflow" class="view" hidden>
   <div class="wrap"><div class="sheet"><section id="cash">
-    <div class="head"><div><h2>Cash Flow</h2><p class="mute" id="cashUnit"></p></div><div class="row"><button id="copyTable">คัดลอกตาราง</button><button id="csv" hidden>ดาวน์โหลด CSV</button><button id="cashPdf" hidden>ดาวน์โหลด PDF</button></div></div>
+    <div class="head"><div><h1 class="as-h2">Cash Flow</h1><p class="mute" id="cashUnit"></p></div><div class="row"><button id="copyTable">คัดลอกตาราง</button><button id="csv" hidden>ดาวน์โหลด CSV</button><button id="cashPdf" hidden>ดาวน์โหลด PDF</button></div></div>
     <p class="mute" id="cashHint" hidden>เลื่อนตารางไปทางซ้ายหรือขวาเพื่อดูปีอื่น</p><div class="scroll" id="cashBox" role="region" aria-label="ตาราง Cash Flow รายปี"><table id="table"></table></div>
   </section></div>
   <div class="sheet folds"><details class="fold"><summary>วิธีคำนวณ</summary><section id="method">
@@ -500,7 +524,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
       <p><b>FIRR</b> คืออัตราคิดลดที่ทำให้ NPV เท่ากับศูนย์ คิดเฉพาะเงินของโครงการ</p>
       <p><b>EIRR</b> คิดแบบเดียวกันจาก ENPV ซึ่งบวกผลประโยชน์ต่อสังคม และใช้อัตราคิดลดทางสังคม</p>
       <p><b>ระยะเวลาคืนทุน</b> นับจากปีที่ 0 ถึงจุดที่กระแสเงินสดสะสมเป็นบวก โดยเฉลี่ยภายในปีนั้น</p>
-      <p><b>BCR</b> = มูลค่าปัจจุบันของรายได้ ÷ มูลค่าปัจจุบันของเงินลงทุนและค่าใช้จ่าย</p>
+      <p><b>B/C Ratio</b> = มูลค่าปัจจุบันของรายได้ ÷ มูลค่าปัจจุบันของเงินลงทุนและค่าใช้จ่าย</p>
     </div>
   </section></details></div><section id="compare" class="sheet" hidden>
     <h2>เทียบด้านการเงินกับด้านเศรษฐศาสตร์</h2><p class="mute">โครงการเดียวกัน ต่างกันที่ผลตอบแทนที่นับและอัตราคิดลด</p>
@@ -511,7 +535,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 </div>
 </main>
 
-<main id="inputs" class="view" hidden><div class="wrap fill" style="padding-bottom:56px">
+<main id="inputs" class="view" hidden><h1 class="sr">Input ข้อมูลโครงการ</h1><div class="wrap fill" style="padding-bottom:56px">
   <div class="jump" id="jump"><a href="#general">ข้อมูลทั่วไป</a><a href="#invest">เงินลงทุน</a><a href="#income">รายได้</a><a href="#cost">ค่าใช้จ่าย</a><a href="#assume">ค่าที่ใช้ในการคำนวณ</a><a href="#benefit">ผลประโยชน์ทางเศรษฐกิจ</a></div>
   <div id="panes">
   <section id="general">
@@ -553,7 +577,7 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 <footer class="wrap mute" style="padding-block:20px 40px">ตัวเลขที่กรอกเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ถูกส่งไปที่อื่น ถ้าล้างข้อมูลเบราว์เซอร์งานจะหาย จึงควรกดเมนู แล้วเลือก "เก็บทุกโครงการ" ไว้เป็นไฟล์ ผลคำนวณเป็นค่าประมาณเพื่อประกอบการตัดสินใจ</footer>
 </fieldset>
 
-<dialog id="dNew" aria-labelledby="n-title"><form id="fNew" novalidate>
+<dialog id="dNew"><form id="fNew" novalidate>
   <div class="stops" id="n-stops" role="img"></div>
   <div class="q"><h2 id="n-title">โครงการนี้ชื่ออะไร</h2><p class="mute">เปลี่ยนภายหลังได้</p><label>ชื่อโครงการ<input id="n-name" maxlength="120" autocomplete="off"><span class="hint"></span></label></div>
   <div class="q" data-money><h2>ใช้เงินลงทุนเริ่มต้นเท่าไร</h2><p class="mute">รวมก่อสร้าง อุปกรณ์ และติดตั้ง ใช้ค่าประมาณก่อนได้</p><label>เงินลงทุน (บาท)<input id="n-capex" inputmode="decimal" autocomplete="off"><span class="hint"></span></label></div>
@@ -576,16 +600,16 @@ nav{position:static;border:0}nav>div{display:grid;gap:4px;height:auto;padding:0;
 <div id="gameBox"><svg id="gameStage" viewBox="0 0 360 400" tabindex="-1" role="img" aria-label="สนามเกม"><g id="gameScene"></g><g id="gameItems"></g><g id="gameDog"><svg class="pal" width="72" height="96" viewBox="10 2 120 160"><g id="gameBody"></g><use id="gameFace" href="#palGood" x="10" y="2" width="120" height="112"/></svg></g></svg><div id="gameGrid" hidden></div><div id="gameBanner" role="status" hidden></div>
 <div id="gameCard"><strong id="gameSays" role="status"></strong><div id="gameBones"></div><p id="gameHelp"></p><p id="gameKey"></p><div class="row"><button type="button" class="main" id="gameGo"></button><button type="button" id="gameShopGo" hidden>ไปแต่งตัวน้อง</button></div></div></div></div></dialog>
 <dialog id="dIn" aria-labelledby="inTitle"><h2 id="inTitle"></h2><p id="inText" style="white-space:pre-line"></p><div class="row" style="margin-top:18px"><button class="main" data-close>ปิด</button></div></dialog>
-<dialog id="dDel"><h2 id="delTitle"></h2><p id="delText"></p><div class="row" style="margin-top:18px"><button class="main" id="delYes"></button><button data-close>ยกเลิก</button></div></dialog>
+<dialog id="dDel" aria-labelledby="delTitle" aria-describedby="delText"><h2 id="delTitle"></h2><p id="delText"></p><div class="row" style="margin-top:18px"><button data-close autofocus>ยกเลิก</button><button class="danger" id="delYes"></button></div></dialog>
 
-<script src="public.js?v=20261225h"></script>
-<script src="engine.js?v=20261225h"></script>
-<script src="sample.js?v=20261225h"></script>
-<script src="sensitivity.js?v=20261225h"></script>
-<script src="sens.js?v=20261225h"></script>
-<script src="export.js?v=20261225h"></script>
-<script src="backup.js?v=20261225h"></script>
-<script src="app.js?v=20261225h"></script>
-<script src="game.js?v=20261225h"></script>
+<script src="public.js?v=20261225i"></script>
+<script src="engine.js?v=20261225i"></script>
+<script src="sample.js?v=20261225i"></script>
+<script src="sensitivity.js?v=20261225i"></script>
+<script src="sens.js?v=20261225i"></script>
+<script src="export.js?v=20261225i"></script>
+<script src="backup.js?v=20261225i"></script>
+<script src="app.js?v=20261225i"></script>
+<script src="game.js?v=20261225i"></script>
 </body>
 </html>

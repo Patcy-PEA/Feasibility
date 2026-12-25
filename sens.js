@@ -43,7 +43,7 @@
       put({ key: 'scale:' + i.key, name: SCALES[i.key], unit: '% ของแผน', min: 0, modes: ['pct'], group: 'scale' }, 100, (c, p, v) => { c.scale[i.key] = v / 100; }));
     (project.vars || []).forEach((v) => { // by id, so that renaming an assumption keeps its cases
       const i = list.find((x) => x.kind === 'vars' && x.key === v.key), by = i && i.pct ? 100 : 1;
-      if (i) put({ key: 'vars:' + v.id, name: i.label, unit: i.pct ? '%' : i.unit, modes: i.pct || v.range ? R : P, range: v.range, group: 'vars' }, +(i.value * by).toPrecision(12), (c, p, x) => { c.vars[v.key] = x / by; });
+      if (i) put({ key: 'vars:' + v.id, name: i.label, unit: i.pct ? '%' : i.unit, modes: i.pct || v.range ? R : P, range: v.range, group: 'vars', ...E.limits(v) }, +(i.value * by).toPrecision(12), (c, p, x) => { c.vars[v.key] = x / by; });
     });
     // Prices that a team moves together: every selling price, and the parts a unit cost is the sum of (base tariff + Ft).
     const used = (text) => (project.vars || []).filter((v) => base['vars:' + v.id] !== undefined && String(text == null ? '' : text).split(/[^\p{L}\p{M}\p{N}_]+/u).includes(v.key));
@@ -317,7 +317,7 @@
         const f = !x.item && known(x.key), b = f && m.base[x.key], now = f && m.engine.apply(m.base, [x]).inputs[x.key], t = b && now !== undefined ? host.span(f, now / b) : '';
         return t ? f.name.replace(/\s*\([^)]*\)/g, '') + ' ' + t : describe(x);
       };
-      $('cases').replaceChildren(el('thead', {}, el('tr', {}, ...['กรณี', ...keys.map((k) => METRIC[k].name()), ...(eco() ? [] : ['คืนทุน (ปี)']), ''].map((t) => el('th', { textContent: t })))),
+      $('cases').replaceChildren(el('thead', {}, el('tr', {}, ...['กรณี', ...keys.map((k) => METRIC[k].name()), ...(eco() ? [] : ['ระยะเวลาคืนทุน (ปี)']), ''].map((t) => el('th', { textContent: t })))),
         el('tbody', {}, ...rows.flatMap(({ c, r }, i) => {
           const list = active(c.changes), tr = el('tr', {}, el('td', {}, el('b', { textContent: c.name }), ...(i ? list.map((x) => el('small', { textContent: change(x) })) : [el('small', { textContent: 'ตามแผน ไม่เปลี่ยนตัวแปรใด' })])),
             ...keys.concat(eco() ? [] : ['payback']).map((k) => { const v = r && METRIC[k].raw(r); return el('td', { className: typeof v === 'number' && v < 0 ? 'low' : '', textContent: r ? METRIC[k].show(r) : 'คำนวณไม่ได้' }); }));
@@ -330,7 +330,7 @@
           tr.append(el('td', {}, load, del)); tr.className = 'has';
           return [tr, el('tr', {}, el('td', { colSpan: keys.length + (eco() ? 2 : 3) }, note))];
         })));
-      copy.cases = () => [['กรณี', 'เงื่อนไข', 'NPV (บาท)', 'FIRR (%)', ...(m.econ ? [METRIC.eirr.name(), METRIC.eirrA.name()] : []), 'คืนทุน (ปี)', 'สาเหตุและแนวทางรับมือ']].concat(rows.map(({ c, r }) => [c.name, active(c.changes).map(describe).join('; ') || 'ตามแผน', ...['npv', 'irr', ...(m.econ ? ['eirr', 'eirrA'] : []), 'payback'].map((k) => (r ? METRIC[k].raw(r) : '')), c.note || '']));
+      copy.cases = () => [['กรณี', 'เงื่อนไข', 'NPV (บาท)', 'FIRR (%)', ...(m.econ ? [METRIC.eirr.name(), METRIC.eirrA.name()] : []), 'ระยะเวลาคืนทุน (ปี)', 'สาเหตุและแนวทางรับมือ']].concat(rows.map(({ c, r }) => [c.name, active(c.changes).map(describe).join('; ') || 'ตามแผน', ...['npv', 'irr', ...(m.econ ? ['eirr', 'eirrA'] : []), 'payback'].map((k) => (r ? METRIC[k].raw(r) : '')), c.note || '']));
     }
     $('save').onsubmit = (e) => {
       e.preventDefault();

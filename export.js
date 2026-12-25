@@ -244,7 +244,7 @@
       ['IRR', r.irr == null ? irrText(r) : { formula: 'IRR(' + across(net) + ',' + Number(r.irr.toFixed(4)) + ')', result: r.irr }, PCT, 'อัตราคิดลดที่ทำให้ NPV เท่ากับศูนย์'],
       ['ระยะเวลาคืนทุน (ปี)', payCell(pay, cum, r.payback), '0.00', 'นับจากปีที่ 0 ถึงจุดที่กระแสเงินสดสะสมเป็นบวก'],
       ['ระยะเวลาคืนทุนแบบคิดลด (ปี)', payCell(dpay, cumPv, r.discountedPayback), '0.00', 'นับจากมูลค่าปัจจุบันสะสม'],
-      ['BCR', r.bcr == null ? '–' : { formula: 'SUMPRODUCT(' + across(rev) + ',' + across(factor) + ')/-(SUMPRODUCT(' + across(op) + ',' + across(factor) + ')+SUMPRODUCT(' + across(cx) + ',' + across(factor) + '))', result: r.bcr }, '0.00', 'มูลค่าปัจจุบันของรายได้ ÷ มูลค่าปัจจุบันของเงินลงทุนและค่าใช้จ่าย'],
+      ['B/C Ratio', r.bcr == null ? '–' : { formula: 'SUMPRODUCT(' + across(rev) + ',' + across(factor) + ')/-(SUMPRODUCT(' + across(op) + ',' + across(factor) + ')+SUMPRODUCT(' + across(cx) + ',' + across(factor) + '))', result: r.bcr }, '0.00', 'มูลค่าปัจจุบันของรายได้ ÷ มูลค่าปัจจุบันของเงินลงทุนและค่าใช้จ่าย'],
       ['อัตราคิดลด', { formula: RATE, result: r.discountRate }, PCT, ''],
       ...(eco ? [['plain', 'ต้นทุนตามที่กรอก', 'ผลหลัก ใช้ต้นทุนตามที่กรอก'], ['adjusted', 'ต้นทุน × SCF', 'ค่าเปรียบเทียบ ปรับต้นทุนด้วย SCF ตามคู่มือ สศช.']].flatMap(([k, name, how]) => {
         const cells = (from) => "'" + ECON + "'!$" + from + '$' + ecoRows[k] + ':$' + last + '$' + ecoRows[k];
@@ -396,7 +396,7 @@
       h('บทสรุปผู้บริหาร'),
       p(front.verdict, { bold: true }),
       box([key(front.N, money(front.npv)), key(front.R, front.irr.irr == null ? wrap(irrText(front.irr)) : pct(front.irr.irr)),
-        key('ระยะเวลาคืนทุน', wrap(span(front.payback))), key('คืนทุนแบบคิดลด', wrap(span(front.later))), key('BCR', front.bcr == null ? '–' : fmt(front.bcr, 2))], front.fill),
+        key('ระยะเวลาคืนทุน', wrap(span(front.payback))), key('คืนทุนแบบคิดลด', wrap(span(front.later))), key('B/C Ratio', front.bcr == null ? '–' : fmt(front.bcr, 2))], front.fill),
       ...(front.other ? [p(front.other)] : []),
       ...r.warnings.concat(found && found.errors ? NOECO : []).map((w) => p('ข้อสังเกต: ' + w)),
       p('อายุโครงการ ' + (r.years.length - 1) + ' ปี อัตราคิดลด ' + pct(front.rate) + ' เงินลงทุนรวม ' + money(r.capexTotal) + ' ' + unit.name),
@@ -459,7 +459,7 @@
       }
     };
     const irrOf = (v) => (v.irr == null ? wrap(irrText(v)) : pct(v.irr));
-    pages('กระแสเงินสดรายปีทางการเงิน', 'อัตราคิดลด ' + pct(r.discountRate), [key('NPV (' + unit.name + ')', money(r.npv)), key('FIRR', irrOf(r)), key('ระยะเวลาคืนทุน', wrap(span(r.payback))), key('คืนทุนแบบคิดลด', wrap(span(r.discountedPayback))), key('BCR', r.bcr == null ? '–' : fmt(r.bcr, 2))], '#dceff7', r, '#1f6f9c', rows);
+    pages('กระแสเงินสดรายปีทางการเงิน', 'อัตราคิดลด ' + pct(r.discountRate), [key('NPV (' + unit.name + ')', money(r.npv)), key('FIRR', irrOf(r)), key('ระยะเวลาคืนทุน', wrap(span(r.payback))), key('คืนทุนแบบคิดลด', wrap(span(r.discountedPayback))), key('B/C Ratio', r.bcr == null ? '–' : fmt(r.bcr, 2))], '#dceff7', r, '#1f6f9c', rows);
     if (eco) {
       const flows = eco.plain.flows;
       pages('กระแสเงินสดรายปีทางเศรษฐศาสตร์', 'อัตราคิดลด ' + pct(eco.rate), [key('ENPV (' + unit.name + ')', money(eco.plain.npv)), key('EIRR', irrOf(eco.plain)), key('ENPV ต้นทุน × ' + plain(eco.scf) + ' (เปรียบเทียบ)', money(eco.adjusted.npv)), key('EIRR ต้นทุน × ' + plain(eco.scf) + ' (เปรียบเทียบ)', irrOf(eco.adjusted))], '#dff0e2', series, '#007a3d', [
@@ -507,7 +507,7 @@
       p('กระแสเงินสดสุทธิ = รายได้ − ค่าใช้จ่ายดำเนินงาน − เงินลงทุน ของแต่ละปี'),
       p('NPV = ผลรวมของ กระแสเงินสดสุทธิปีที่ t ÷ (1 + r)^t โดย r = ' + pct(r.discountRate) + ' ปีที่ 0 ไม่ถูกคิดลด'),
       p('IRR คืออัตราคิดลดที่ทำให้ NPV เท่ากับศูนย์ ระยะเวลาคืนทุนนับจากปีที่ 0 และเฉลี่ยภายในปีที่คืนทุน'),
-      p('BCR = มูลค่าปัจจุบันของรายได้ ÷ มูลค่าปัจจุบันของเงินลงทุนและค่าใช้จ่าย')] });
+      p('B/C Ratio = มูลค่าปัจจุบันของรายได้ ÷ มูลค่าปัจจุบันของเงินลงทุนและค่าใช้จ่าย')] });
     if (!blank(project.notes)) content.push(h('บันทึกและแหล่งที่มา'), ...String(project.notes).split('\n').map((t) => p(t)));
     const cited = sources(project);
     if (cited.length) content.push(h('แหล่งอ้างอิงของสมมติฐาน'), grid([150, '*', '*'], [[th('สมมติฐาน'), th('แหล่งอ้างอิง'), th('หมายเหตุ')],
