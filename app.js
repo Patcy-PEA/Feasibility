@@ -22,6 +22,16 @@
   let stopAt = null, shown = null; // shown: the result in the chosen case
   let model = null, trayKeys = '';
 
+  // Sample names reworded on 25 Dec 2026. Saved copies still hold the old ones; a name the reader typed is left alone.
+  const REWORDED = {
+    ev_growth: ['การเติบโตของปริมาณชาร์จต่อปี', 'ปริมาณชาร์จเพิ่มขึ้นปีละ'],
+    price_growth: ['การเพิ่มราคาขายต่อปี', 'ราคาขายเพิ่มขึ้นปีละ'],
+    power_growth: ['การเพิ่มต้นทุนค่าไฟฟ้าต่อปี', 'ต้นทุนค่าไฟฟ้าเพิ่มขึ้นปีละ'],
+    om_growth: ['การเพิ่มค่า O&M ต่อปี', 'ค่า O&M เพิ่มขึ้นปีละ'],
+    externality_growth: ['การเพิ่มผลประโยชน์ภายนอกต่อปี', 'ผลประโยชน์ภายนอกเพิ่มขึ้นปีละ'],
+  };
+  const reword = (p) => { (p.vars || []).forEach((v) => { const w = Object.hasOwn(REWORDED, v.key) && REWORDED[v.key]; if (w && v.label === w[0]) v.label = w[1]; }); return p; };
+
   // ---------- number formats ----------
   const fmt = (x, d) => (Math.abs(x) < 0.5 / 10 ** d ? 0 : x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   let unit = { div: 1, name: 'บาท', d: 0 };
@@ -338,7 +348,7 @@
     const run = r.ok && (cur.benefits || []).length ? model.engine.run(model.base, []).result : null, e = run && run.econ;
     $('compare').hidden = !e; if (!e) return;
     const big1 = (v) => { const b = model.base['vars:' + v.id], n = b == null ? NaN : b; return /^บาท/.test(v.unit || '') && Math.abs(n) >= 1e6 ? plain(n / 1e6) + ' ล้าน' + v.unit : (isFinite(n) ? plain(n) : v.value) + (v.pct ? '%' : v.unit ? ' ' + v.unit : ''); };
-    const sets = varSets(), social = 'ผลประโยชน์ทางเศรษฐกิจ', pair = (a, b) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }));
+    const sets = varSets(), social = 'ผลประโยชน์ทางเศรษฐกิจ', pair = (a, b, help) => el('div', {}, el('dt', {}, a, help ? el('small', { textContent: help }) : ''), el('dd', { textContent: b }));
     const files = curId === SAMPLE ? ['Feas 50 hub_อัตรา.xlsx', 'Feas 50 hub_sen_eirr_อัตรา.xlsx'] : [];
     const card = (cls, title, asks, x, N, R, rate, rows, file) => el('article', { className: cls }, el('h3', { textContent: title }), el('p', { className: 'mute', textContent: asks }),
       el('p', { className: 'duo-n' }, el('span', { textContent: N }), el('b', { textContent: money(x.npv) }), el('span', { textContent: unit.name })),
@@ -347,10 +357,14 @@
       card('fin', 'การเงิน', 'โครงการได้เงินคืนคุ้มไหม', r, 'NPV', 'FIRR', r.discountRate, [['ผลตอบแทนที่นับ', 'รายได้ของโครงการ']], files[0]),
       card('soc', 'เศรษฐศาสตร์', 'สังคมได้ประโยชน์คุ้มไหม', { npv: e.npv, irr: e.irr, payback: E.payback(e.flows) }, 'ENPV', 'EIRR', run.econRate / 100,
         [['ผลตอบแทนที่นับ', 'รายได้ของโครงการ และ' + cur.benefits.map((l) => l.name).join(' ')], ...sets.filter(([k]) => k === social).flatMap(([, l]) => l).map((v) => [v.label.replace(/\s*\([^)]*\)/g, ''), big1(v)])], files[1]));
-    $('same').replaceChildren(...[['โครงการ', [['อายุโครงการ', cur.years + ' ปี']]], ...sets.filter(([k]) => k !== social).map(([k, l]) => [k, l.map((v) => [v.label, big1(v)])])]
+    $('same').replaceChildren(...[['โครงการ', [['อายุโครงการ', cur.years + ' ปี']]], ...sets.filter(([k]) => k !== social).map(([k, l]) => [k, l.map((v) => [v.label, big1(v), /O&M/.test(v.label) && VAR_HELP[v.key]])])]
       .map(([k, l]) => el('section', {}, el('h4', { textContent: k }), el('dl', {}, ...l.map((y) => pair(...y))))));
   }
 
+  const VAR_HELP = {
+    om_rate: 'O&M คือค่าดำเนินงานและบำรุงรักษา (Operation & Maintenance) เช่น ค่าตรวจเช็คและซ่อมเครื่องชาร์จ',
+    om_growth: 'เผื่อค่าแรงและค่าอะไหล่ที่แพงขึ้น คิดเพิ่มจากปีก่อนหน้า',
+  };
   const ROW_HELP = { 'ตัวคูณคิดลด': 'แปลงเงินปีนั้นเป็นค่าเงินวันนี้', 'มูลค่าปัจจุบัน': 'กระแสเงินสดสุทธิ × ตัวคูณ', 'มูลค่าปัจจุบันสะสม': 'ปีสุดท้ายคือ NPV' };
   function refresh() {
     result = E.calculate(cur);
@@ -852,7 +866,7 @@
   function drawAll() { drawInputs(); syncUnits(); refresh(); }
   function open(id) {
     curId = id;
-    cur = clone(projects[id] || original(id));
+    cur = reword(clone(projects[id] || original(id)));
     last = JSON.stringify(cur); undo = [];
     stopAt = null; trayKeys = ''; opened.clear();
     $('names').setAttribute('aria-pressed', 'false'); $('names').textContent = 'แก้ชื่อและหน่วย';
@@ -1058,7 +1072,7 @@
     commit(); flush();
     // Always added beside what is here, never over it. A project that is already here is left alone.
     const here = Object.assign({}, projects, { [curId]: cur }), from = curId, added = [], names = [];
-    const key = (p) => { try { return stable(FeasBackup.clean(clone(p))); } catch (e) { return ''; } };   // compare in the form a file has
+    const key = (p) => { try { return stable(reword(FeasBackup.clean(clone(p)))); } catch (e) { return ''; } };   // compare in the form a file has
     const known = new Set([...Object.values(SAMPLES), ...Object.values(here)].map(key)), used = new Set([...Object.values(SAMPLES), ...Object.values(here)].map((p) => p.name));
     let same = 0, failed = 0;
     list.forEach((p) => {

@@ -324,6 +324,8 @@
       .replace(/\u200b(?=[\s)\]%,.:;!?ๆฯ”"])/g, '').replace(/([\s(\["“=])\u200b/g, '$1').replace(/([\x21-\x7e])\u200b(?=[\x21-\x7e])/g, '$1');
   }
 
+  const LATER = '#c2570c';   // the discounted line: orange and dashed, so it also reads apart in a black and white print
+  const laterNote = (N) => ({ text: wrap('สะสมหลังคิดลด คือยอดสะสมที่ปรับเงินในอนาคตเป็นค่าเงินวันนี้แล้ว ค่าปีสุดท้ายคือ ' + N), fontSize: 8.5, color: '#56625b' });
   function chart(r, unit, W = 515, H = 190, color = '#007a3d') {
     const wide = Math.max(...r.cumulative.concat(r.cumulativePv).map(Math.abs)) / unit.div >= 1e6 ? 26 : 0, left = 52 + wide, right = 58 + wide / 2, top = 10, bottom = 22;
     const a = r.cumulative.map((x) => x / unit.div), b = r.cumulativePv.map((x) => x / unit.div), n = a.length - 1;
@@ -339,11 +341,11 @@
     }
     const every = Math.ceil((n + 1) / 16);
     r.years.forEach((t) => { if (t % every === 0) s += text(x(t), H - 6, t, 'text-anchor="middle"'); });
-    const line = (v, c) => '<polyline fill="none" stroke="' + c + '" stroke-width="1.8" points="' + v.map((q, t) => x(t).toFixed(1) + ',' + y(q).toFixed(1)).join(' ') + '"/>';
-    s += line(b, '#7a857e') + line(a, color);
+    const line = (v, c, more) => '<polyline fill="none" stroke="' + c + '" stroke-width="1.8" ' + (more || '') + ' points="' + v.map((q, t) => x(t).toFixed(1) + ',' + y(q).toFixed(1)).join(' ') + '"/>';
+    s += line(a, color) + line(b, LATER, 'stroke-dasharray="6 3.5"');
     let ya = y(a[n]), yb = y(b[n]);
     if (Math.abs(ya - yb) < 11) { const mid = (ya + yb) / 2, d = ya <= yb ? 5.5 : -5.5; ya = mid - d; yb = mid + d; }
-    [[a[n], ya, color], [b[n], yb, '#7a857e']].forEach(([v, ly, c]) => { s += '<circle cx="' + x(n) + '" cy="' + y(v).toFixed(1) + '" r="2.6" fill="' + c + '"/>' + text(x(n) + 6, ly + 3, fmt(v, Math.abs(v) < 100 && unit.div > 1 ? 1 : 0), 'font-weight="bold"'); });
+    [[a[n], ya, color], [b[n], yb, LATER]].forEach(([v, ly, c]) => { s += '<circle cx="' + x(n) + '" cy="' + y(v).toFixed(1) + '" r="2.6" fill="' + c + '"/>' + text(x(n) + 6, ly + 3, fmt(v, Math.abs(v) < 100 && unit.div > 1 ? 1 : 0), 'font-weight="bold"'); });
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="Report">' + s + '</svg>';
   }
 
@@ -400,9 +402,10 @@
       p('อายุโครงการ ' + (r.years.length - 1) + ' ปี อัตราคิดลด ' + pct(front.rate) + ' เงินลงทุนรวม ' + money(r.capexTotal) + ' ' + unit.name),
       { unbreakable: true, stack: [
         h('กระแสเงินสดสะสม'),
-        { text: [{ text: '— ', color: front.color, bold: true }, wrap('กระแสเงินสดสะสม     '), { text: '— ', color: '#7a857e', bold: true }, wrap('สะสมหลังคิดลด (ค่าปีสุดท้ายคือ ' + front.N + ')')], fontSize: 9 },
+        { text: [{ text: '— ', color: front.color, bold: true }, wrap('กระแสเงินสดสะสม     '), { text: '- - - ', color: LATER, bold: true }, wrap('สะสมหลังคิดลด')], fontSize: 9 },
         { svg: chart(front.chart, unit, 515, 190, front.color), width: 515, margin: [0, 4, 0, 2] },
         { text: wrap('แกนนอนคือปีที่ หน่วย: ' + unit.name), fontSize: 8.5, color: '#56625b' },
+        laterNote(front.N),
       ] },
     ];
 
@@ -435,19 +438,19 @@
     const pages = (name, note, keys, fill, series, color, rows) => {
       const split = r.years.length > per;
       const lines = rows.reduce((k, [t]) => k + (String(t).length > 30 ? 2 : 1), 1);
-      const room = Math.min(210, 511 - 142 - lines * ROW);   // what the table leaves for the chart on the same page
+      const room = Math.min(210, 511 - 155 - lines * ROW);   // what the table leaves for the chart on the same page
       const top = (t) => {
         const head = h(t, content.length ? { pageBreak: 'before' } : {});
         if (!content.some((x) => x.pageOrientation === 'landscape')) head.pageOrientation = 'landscape';
         content.push(...(alone ? [Object.assign(p(project.name || 'โครงการ', { fontSize: 9, color: '#56625b', margin: [0, 0, 0, 0] }), head.pageBreak ? { pageBreak: 'before' } : {}), Object.assign(head, { pageBreak: undefined, margin: [0, 0, 0, 2] })] : [head]));
       };
       const drawing = (height) => [
-        { text: [{ text: '— ', color, bold: true }, wrap('กระแสเงินสดสะสม     '), { text: '— ', color: '#7a857e', bold: true }, wrap('สะสมหลังคิดลด (หน่วย: ' + unit.name + ' แกนนอนคือปีที่)')], fontSize: 8.5 },
-        { svg: chart(series, unit, 761, height, color), width: 761, margin: [0, 2, 0, 2] }];
+        { text: [{ text: '— ', color, bold: true }, wrap('กระแสเงินสดสะสม     '), { text: '- - - ', color: LATER, bold: true }, wrap('สะสมหลังคิดลด (หน่วย: ' + unit.name + ' แกนนอนคือปีที่)')], fontSize: 8.5 },
+        { svg: chart(series, unit, 761, height, color), width: 761, margin: [0, 2, 0, 2] }, laterNote(series === r ? 'NPV' : 'ENPV')];
       const table = (ys) => grid([128, ...ys.map(() => '*')], [[th('ปีที่'), ...ys.map((t) => num(String(t), { bold: true }))], ...rows.map(([t, v, bold, f]) => [{ text: wrap(t), bold: !!bold }, ...ys.map((y) => num(f ? v[y].toFixed(4) : money(v[y]), { bold: !!bold }))])], wide ? 7.2 : 8, { layout: TIGHT, margin: [0, 2, 0, 0] });
       const info = p('หน่วย: ' + unit.name + ' ค่าติดลบคือเงินจ่ายออก ' + note, { fontSize: 9 });
       top(name); content.push(info, box(keys, fill));
-      if (!split && room >= 80) { content.push(...drawing(room), table(r.years)); return; }
+      if (!split && room >= 67) { content.push(...drawing(room), table(r.years)); return; }
       content.push(...drawing(300));
       for (let from = 0; from < r.years.length; from += per) {
         const ys = r.years.slice(from, from + per);
