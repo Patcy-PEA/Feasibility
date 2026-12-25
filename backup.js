@@ -67,10 +67,10 @@
   function read(source) {
     let data = null;
     try { data = JSON.parse(source); } catch (e) { /* reported below */ }
-    if (!isObject(data) || data.app !== APP || !Array.isArray(data.projects)) bad('ไฟล์นี้ไม่ใช่ไฟล์สำรองของเว็บนี้ ใช้ไฟล์ .json ที่ได้จากปุ่มสำรองข้อมูล');
+    if (!isObject(data) || data.app !== APP || !Array.isArray(data.projects)) bad('ไฟล์นี้เปิดในเว็บนี้ไม่ได้ ใช้ไฟล์ .json ที่ได้จากเมนู "เก็บเป็นไฟล์"');
     if (data.version !== VERSION) bad('ไฟล์นี้มาจากเว็บคนละเวอร์ชัน เปิดหน้าเว็บใหม่แล้วลองอีกครั้ง');
     if (!data.projects.length) bad('ไม่มีโครงการในไฟล์นี้');
-    if (data.projects.length > MAX_PROJECTS) bad('ไฟล์นี้มีโครงการมากเกินไป นำเข้าได้ครั้งละไม่เกิน ' + MAX_PROJECTS + ' โครงการ');
+    if (data.projects.length > MAX_PROJECTS) bad('ไฟล์นี้มีโครงการมากเกินไป เปิดได้ครั้งละไม่เกิน ' + MAX_PROJECTS + ' โครงการ');
     return data.projects.map(project);
   }
   const api = { write, read, clean: project, MAX_BYTES };

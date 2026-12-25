@@ -79,7 +79,7 @@
       const names = cur.revenue.filter((r) => r.mode !== 'fixed').map((r) => [r.id, r.name]);
       amount.push(choice(group, l, 'linkId', 'ใช้ปริมาณของรายได้', 'w6', [['', 'เลือกรายได้'], ...(group === 'benefits' ? [['all', 'ทุกรายการรวมกัน']] : []), ...names]), I('qty', 'หน่วยที่ใช้ต่อหน่วยขาย', 'w6'));
     }
-    if (l.mode === 'unit') amount.push(I('qty', 'ปริมาณปีแรก', 'w12'), I('qtyUnit', 'หน่วย', 'w3'), I('qtyGrowth', 'เติบโต (%/ปี)', 'w3'), I('qtyMax', 'เพดานต่อปี (ถ้ามี)', 'w3', { placeholder: 'ไม่จำกัด' }));
+    if (l.mode === 'unit') amount.push(I('qty', 'ปริมาณปีแรก', 'w12'), I('qtyUnit', 'หน่วย', 'w6'), I('qtyGrowth', 'ปริมาณเพิ่มขึ้นปีละ (%)', 'w6'), I('qtyMax', group === 'revenue' ? 'ขายได้มากสุดกี่หน่วยต่อปี (ถ้ามี)' : 'ปริมาณสูงสุดต่อปี (ถ้ามี)', 'w12', { placeholder: 'ไม่จำกัด' }));
     const worth = 'มูลค่าต่อหน่วย (บาท)';
     const priceName = group === 'benefits' ? { link: worth, unit: worth, fixed: 'มูลค่าปีแรก (บาท)' }[l.mode] : { unit: group === 'revenue' ? 'ราคาต่อหน่วย (บาท)' : 'ต้นทุนต่อหน่วย (บาท)', link: 'ต้นทุนต่อหน่วย (บาท)', fixed: 'จำนวนเงินปีแรก (บาท)', pctCapex: '% ของเงินลงทุนต่อปี', pctRevenue: '% ของรายได้' }[l.mode];
     price.push(I('price', priceName, 'w6'));
@@ -202,8 +202,9 @@
   }
   function lineItem(g, item) {
     const total = el('span', { className: 'mute' }), name = el('b', { textContent: item.name });
+    const terms = el('span', { className: 'terms' }); terms.dataset.terms = item.id;
     total.dataset.total = item.id; name.dataset.nameOf = item.id;
-    return fold(item.id, { className: 'item' }, el('summary', {}, name, total, el('i')),
+    return fold(item.id, { className: 'item' }, el('summary', {}, name, total, el('i'), terms),
       ...fieldsFor(g, item).map(([title, fields]) => el('div', { className: 'part' }, el('h4', { textContent: title }), el('div', { className: 'fields' }, ...fields))),
       el('footer', {}, removeButton(g, item)));
   }
@@ -360,7 +361,11 @@
     const big1 = (v) => { const b = model.base['vars:' + v.id], n = b == null ? NaN : b; return /^บาท/.test(v.unit || '') && Math.abs(n) >= 1e6 ? plain(n / 1e6) + ' ล้าน' + v.unit : (isFinite(n) ? plain(n) : v.value) + (v.pct ? '%' : v.unit ? ' ' + v.unit : ''); };
     const sets = varSets(), social = 'ผลประโยชน์ทางเศรษฐกิจ', pair = (a, b, help) => el('div', {}, el('dt', {}, a, help ? el('small', { textContent: help }) : ''), el('dd', { textContent: b }));
     const files = curId === SAMPLE ? ['Feas 50 hub_อัตรา.xlsx', 'Feas 50 hub_sen_eirr_อัตรา.xlsx'] : [];
-    const card = (cls, title, asks, x, N, R, rate, rows, file) => el('article', { className: cls }, el('h3', { textContent: title }), el('p', { className: 'mute', textContent: asks }),
+    // The mascot holds a coin on the money card and a leaf on the society card, and looks worried when that case loses.
+    const perch = (cls, good) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 130 105'); s.setAttribute('class', 'perch'); s.setAttribute('aria-hidden', 'true');
+      s.innerHTML = '<svg x="-10" y="-30" width="150" height="124" viewBox="-10 -30 150 124" style="overflow:hidden"><use href="#' + (good ? 'palGood' : 'palWorry') + '" x="0" y="0" width="120" height="112"/></svg><g fill="#fff"><rect x="18" y="84" width="24" height="19" rx="9.500"/><rect x="78" y="84" width="24" height="19" rx="9.500"/></g><path d="M27 97v5M33 97v5M87 97v5M93 97v5" stroke-width="2"/>'
+        + (cls === 'fin' ? '<circle cx="112" cy="80" r="15" fill="#ffc53d"/><path d="M112 72v16M106 76h8a4 4 0 0 1 0 8h-8" stroke-width="2.400"/>' : '<path d="M102 95c-6-22 8-34 27-33 1 19-8 33-27 33zM102 95l15-19" fill="#8fd19a"/>'); return s; };
+    const card = (cls, title, asks, x, N, R, rate, rows, file) => el('article', { className: cls }, perch(cls, x.npv >= 0), el('h3', { textContent: title }), el('p', { className: 'mute', textContent: asks }),
       el('p', { className: 'duo-n' }, el('span', { textContent: N }), el('b', { textContent: money(x.npv) }), el('span', { textContent: unit.name })),
       el('dl', {}, pair(R, x.irr == null ? 'หาค่าไม่ได้' : pct(x.irr)), pair('คืนทุน', yearsText(x.payback)), pair('อัตราคิดลด', pct(rate)), ...rows.map((y) => pair(...y)), ...(file ? [pair('ที่มา', file)] : [])));
     $('duo').replaceChildren(
@@ -402,6 +407,18 @@
   const term = (t) => (t ? '(' + money(shown.net[t]) + ' ÷ ' + (1 + shown.discountRate).toFixed(4) + (t > 1 ? '^' + t : '') + ')' : '(' + money(shown.net[0]) + ')');
 
   const nameOf = (text) => { const v = cur.vars.find((x) => x.key === text.trim()); return v ? v.label + ' ' : ''; };
+  // What yearly growth does to the amount, and what the ceiling means, in the item's own figures.
+  function quantityHint(item, key, r) {
+    const s = r.scope, unitName = String(item.qtyUnit || 'หน่วย').replace(/\/ปี$/, ''), say = (x) => (x >= 1e6 ? fmt(x / 1e6, 2) + ' ล้าน ' : plain(+x.toFixed(2)) + ' ') + unitName;
+    const line = r.ok && r.lines.find((x) => x.id === item.id), q = (line && line.quantity) || [], t = q.findIndex((x) => x > 0);
+    if (key === 'qtyGrowth') {
+      const g = plain(+(E.rate(item.qtyGrowth, s) * 100).toFixed(4)) + '% ต่อปี';
+      return '= ' + g + (t >= 0 && q[t + 1] > 0 ? ' เช่น จาก ' + say(q[t]) + ' ในปีที่ ' + t + ' เป็น ' + say(q[t + 1]) + ' ในปีที่ ' + (t + 1) : '');
+    }
+    const max = E.evaluate(item.qtyMax, s).value, last = q.reduce((k, x, i) => (x > 0 ? i : k), -1), hit = q.findIndex((x) => x > 0 && x >= max * (1 - 1e-9));
+    const full = /(^|[^\w])UR_max([^\w]|$)/.test(item.qtyMax) && Number.isFinite(s.UR_max) ? ' ถ้าเครื่องชาร์จถูกใช้ ' + plain(+(s.UR_max * 100).toFixed(2)) + '% ของเวลา' : '';
+    return '= ' + say(max) + full + ' ปริมาณจะโตได้ไม่เกินนี้' + (last < 0 ? '' : hit >= 0 ? ' ตามแผนถึงเพดานในปีที่ ' + hit : ' ตามแผนปีที่ ' + last + ' อยู่ที่ ' + say(q[last]) + ' จึงยังไม่ถึงเพดาน');
+  }
   function drawHints(r, more) {
     const errs = Object.fromEntries([...more, ...r.errors].map((e) => [e.path, e.message]));
     document.querySelectorAll('#lock [data-path]').forEach((f) => {
@@ -417,6 +434,7 @@
       const key = k || g;
       if (!item || ['name', 'label', 'key', 'qtyUnit'].includes(key)) return;
       try {
+        if (key === 'qtyGrowth' || key === 'qtyMax') { hint.textContent = quantityHint(item, key, r); return; }
         const v = E.evaluate(f.value, r.scope);
         if (!v.literal || /[^\d.,\s]/.test(f.value)) hint.textContent = nameOf(f.value) + '= ' + (isRate(item, key) ? plain(E.rate(f.value, r.scope) * 100) + '%' : plain(v.value));
         else if (v.value >= 1e6 && (/^บาท/.test(item.unit || '') || key === 'amount')) hint.textContent = 'เท่ากับ ' + plain(v.value / 1e6) + ' ล้านบาท';
@@ -424,7 +442,36 @@
     });
   }
 
+  // Under each income and cost: when it happens and what its first year is worked out from.
+  function termsOf(item, r) {
+    const line = r.ok && r.lines.find((x) => x.id === item.id), t = line ? line.values.findIndex((x) => x) : -1;
+    if (t < 0) return line ? [['เงื่อนไข', 'แผนใส่ไว้ 0 บาท ผลลัพธ์จึงยังไม่รวมรายการนี้']] : [];
+    const s = r.scope || {}, blank = (x) => !String(x == null ? '' : x).trim(), rate = (x) => (blank(x) ? 0 : E.rate(x, s)), num2 = (x) => plain(+x.toFixed(2)), out = [];
+    const sold = item.mode === 'link' ? cur.revenue.find((x) => x.id === item.linkId) : item, qty = String((sold && sold.qty) || '').replace(/\s/g, ''), has = (k) => new RegExp('(^|[^\\w])' + k + '([^\\w]|$)').test(qty) && Number.isFinite(s[k]);
+    const first = line.values[t], link = item.mode === 'link', byUnit = item.mode === 'unit' || link, price = byUnit ? E.evaluate(item.price, s).value : 0, n = price ? first / price : 0;
+    const amount = (n >= 1e6 ? fmt(n / 1e6, 2) + ' ล้าน' : num2(n)) + ' ' + String((sold && sold.qtyUnit) || 'หน่วย').replace(/\/ปี$/, ''), total = ' = ' + money(first) + ' ' + unit.name;
+    const work = has('workdays') && has('peak_share'), rest = !work && has('holidays'), off = qty.includes('1-peak_share');
+    if (work) out.push(['ช่วงเวลา', 'จันทร์ถึงศุกร์ ' + (off ? '22.00–09.00' : '09.00–22.00') + ' น.']);
+    if (rest) out.push(['ช่วงเวลา', 'เสาร์ อาทิตย์ และวันหยุดราชการ ตลอดวัน']);
+    // A cost that follows a sale does not repeat the days and the share already shown under that sale.
+    if (!link && work) out.push(['จำนวนวัน', num2(s.workdays) + ' วันต่อปี ไม่นับเสาร์ อาทิตย์ และวันหยุดราชการ']);
+    if (!link && rest) out.push(['จำนวนวัน', num2(s.holidays) + ' วันต่อปี']);
+    if (!link && work && n) out.push(['ไฟที่ขาย', amount + ' ในปีที่ ' + t + ' (แผนให้ช่วงนี้ขายได้ ' + num2((off ? 1 - s.peak_share : s.peak_share) * 100) + '% ของไฟที่ขายในวันทำงาน)']);
+    else if (!link && rest && n) out.push(['ไฟที่ขาย', amount + ' ในปีที่ ' + t]);
+    if (item.mode === 'pctCapex') out.push(['วิธีคิดปีที่ ' + t, 'เงินลงทุน ' + money(r.capexTotal) + ' ' + unit.name + ' × ' + num2(rate(item.price) * 100) + '%' + total]);
+    if (n) out.push(['วิธีคิดปีที่ ' + t, amount + ' × ' + (link ? (work || rest ? 'ค่าไฟ' : 'ต้นทุน') : cur.opex.includes(item) ? 'ราคา' : 'ราคาขาย') + 'หน่วยละ ' + fmt(price, 2) + ' บาท' + total]);
+    if (link && /^\s*power_base\s*\+\s*Ft\s*$/.test(item.price)) out.push(['ค่าไฟหน่วยละ', 'ค่าไฟฐาน ' + plain(s.power_base) + ' + ค่า Ft ' + plain(s.Ft) + ' บาท' + (cur.opex.filter((x) => x.mode === 'link').every((x) => x.price === item.price) ? ' เท่ากันทุกช่วงเวลา' : '')]);
+    const up = (what, x) => what + (x > 0 ? 'เพิ่ม' : 'ลด') + 'ปีละ ' + num2(Math.abs(x) * 100) + '%';
+    const grow = [[work || rest ? (link ? 'ไฟที่ซื้อ' : 'ไฟที่ขาย') : 'ปริมาณ', item.mode === 'unit' ? rate(item.qtyGrowth) : link && sold ? rate(sold.qtyGrowth) : 0], [byUnit ? (link && (work || rest) ? 'ค่าไฟ' : cur.opex.includes(item) ? 'ราคา' : 'ราคาขาย') : 'ยอด', rate(item.priceGrowth)]].filter(([, x]) => x);
+    if (grow.length && line.values.length > t + 1) out.push(['ปีต่อไป', grow.map(([what, x]) => up(what, x)).join(' และ')]);
+    return out;
+  }
   function drawTotals(r, gains) {
+    document.querySelectorAll('[data-terms]').forEach((n) => {
+      const g = ['revenue', 'opex'].find((k) => cur[k].some((x) => x.id === n.dataset.terms)); let rows = [];
+      if (g) try { rows = termsOf(cur[g].find((x) => x.id === n.dataset.terms), r); } catch (e) { /* the engine already reports it */ }
+      n.replaceChildren(...rows.map(([label, text]) => el('span', {}, el('span', { textContent: label + ' ' }), el('span', { textContent: text }))));
+    });
     document.querySelectorAll('[data-name-of]').forEach((n) => { const x = ['vars', 'capex', 'revenue', 'opex', 'benefits'].flatMap((g) => cur[g] || []).find((y) => y.id === n.dataset.nameOf); if (x) n.textContent = x.label || x.name || 'ไม่มีชื่อ'; });
     document.querySelectorAll('#jump a').forEach((a) => a.classList.toggle('bad', !!$(a.hash.slice(1)).querySelector('[aria-invalid=true]')));
     document.querySelectorAll('[data-total]').forEach((n) => {
@@ -599,7 +646,7 @@
   }
   function drawAdvice(r, a) {
     $('advice').hidden = !a; if (!a) return;
-    $('adviceCount').textContent = 'ดูตัวแปรทั้ง ' + (a.risks.length + (a.gain ? 1 : 0)) + ' เรื่อง พร้อมเหตุผลและตัวเลข';
+    $('adviceCount').textContent = 'ดูความเสี่ยงทั้ง ' + a.risks.length + ' เรื่อง' + (a.gain ? ' และทางเลือกที่ช่วยลดค่าไฟ' : ' พร้อมเหตุผลและตัวเลข');
     const NPV = eco ? 'ENPV' : 'NPV', link = (text, href) => el('a', { textContent: text, href, target: '_blank', rel: 'noopener noreferrer' }), d = (x) => (x < r.npv ? 'ลดลง ' : 'เพิ่มขึ้น ') + money(Math.abs(x - r.npv));
     $('adviceLead').replaceChildren(el('b', { textContent: 'เรื่องแรกที่ต้องพิสูจน์คืออัตราการใช้งาน (UR)' }),
       el('p', {}, 'แผนเริ่มที่ ' + fmt(a.ur0 * 100, 1) + '%' + (a.ur > a.ur0 + 1e-9 ? ' แล้วโตจนถึง ' + fmt(a.ur * 100, 1) + '%' + ' ในปีที่ ' + a.n : ' ตลอดโครงการ') + ' เท่ากับแต่ละเครื่องต้องชาร์จรถวันละ ' + fmt(a.ur * 24, 1) + ' ชั่วโมง' + (a.ur > a.ur0 + 1e-9 ? 'ในปีสุดท้าย' : '') + (a.ur0 > 0.17 ? ' เทียบกับเครื่องชาร์จเร็วสาธารณะในสหรัฐฯ ที่ใช้งานเฉลี่ยราว 16% ในปี 2025 ตลาดไทยอาจต่างจากนี้ จึงควรใช้ข้อมูลจริงของสถานีที่เปิดอยู่มายืนยันก่อนข้ออื่น ' : ' ควรใช้ข้อมูลจริงของสถานีที่เปิดอยู่มายืนยันก่อนข้ออื่น '),
@@ -776,7 +823,9 @@
     $('notesList').replaceChildren(...[
       first && note(good ? 'ระวัง' + nameOfRow(first.f).replace(/\s*\([^)]*\)/g, '') : 'ทางที่เปลี่ยนน้อยที่สุด', (good ? (first.p > 0 ? 'เพิ่มขึ้น' : 'ลดลง') + 'เกิน ' + fmt(Math.abs(first.p), 1) + '% โครงการจะไม่คุ้ม' : (first.p > 0 ? 'เพิ่ม' : 'ลด') + nameOfRow(first.f).replace(/\s*\([^)]*\)/g, '') + ' ' + fmt(Math.abs(first.p), 1) + '% โครงการจึงจะคุ้ม')),
       note('ยังไม่รวมภาษีและดอกเบี้ย', 'ถ้านำมาคิดด้วย ผลตอบแทนจะต่ำกว่านี้'),
-      advice && li('', el('b', { textContent: 'ยังมี ' + advice.risks.length + ' เรื่องที่แผนไม่ได้เผื่อ' }), span('ถ้าเกิดพร้อมกันตามตัวอย่าง ' + NPV + ' จะเหลือ ' + big(advice.all)), el('button', { type: 'button', className: 'how', textContent: 'ดูตัวแปรที่ควรคิดเพิ่ม', onclick: () => $('advice').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }) })),
+      advice && li('unplanned', el('div', {}, el('b', { textContent: 'แผนนี้ยังไม่ได้คิดอีก ' + advice.risks.length + ' เรื่อง' }), span('เรื่องที่กระทบมากที่สุดคือ ' + advice.risks.slice(0, 3).map((x) => x.name).join(', ')),
+        el('button', { type: 'button', className: 'how', textContent: 'ดูครบทั้ง ' + advice.risks.length + ' เรื่อง', onclick: () => { $('adviceMore').open = true; $('advice').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } })),
+        el('dl', {}, ...[[NPV + ' ตามแผน', r.npv], [NPV + ' ถ้าเจอครบทั้ง ' + advice.risks.length + ' เรื่อง', advice.all]].map(([label, x]) => el('div', {}, el('dt', { textContent: label }), el('dd', { className: x < 0 ? 'low' : '' }, money(x), el('small', { textContent: unit.name })))))),
     ].filter(Boolean));
     // One row per topic: what it is, what the plan assumes, what would confirm it.
     const byKey = (key) => { const v = cur.vars.find((x) => x.key === key); return v && 'vars:' + v.id; }, gains = eco ? (cur.benefits || []).map((l) => byKey(String(l.price).trim()) || 'line:' + l.id) : [];
@@ -1039,7 +1088,7 @@
     ids.sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'th'));
     pick.replaceChildren(...[...Object.keys(SAMPLES), ...ids].map((id) => el('option', { value: id, textContent: (SAMPLES[id] ? 'ตัวอย่าง: ' : '') + nameOf(id) })));
     pick.value = curId;
-    $('del').textContent = SAMPLES[curId] ? 'คืนค่าตัวอย่าง' : 'ลบ';
+    $('del').textContent = SAMPLES[curId] ? 'คืนค่าตัวอย่าง' : 'ลบโครงการ';
     $('del').disabled = !!SAMPLES[curId] && JSON.stringify(cur) === JSON.stringify(original(curId));
   }
   function drawAll() { drawInputs(); syncUnits(); refresh(); }
@@ -1230,14 +1279,14 @@
   const cleanName = (s) => s.replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60) || 'feasibility';
   async function backup(list, name) {
     const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
-    try { await downloads.save({ filename: cleanName(name) + ' ' + day + '.json', data: FeasBackup.write(list, d) }); say('สำรอง ' + list.length + ' โครงการแล้ว'); }
-    catch (e) { say('บันทึกไฟล์สำรองไม่สำเร็จ ลองอีกครั้งได้'); }
+    try { await downloads.save({ filename: cleanName(name) + ' ' + day + '.json', data: FeasBackup.write(list, d) }); say('เก็บเป็นไฟล์แล้ว ' + list.length + ' โครงการ'); }
+    catch (e) { say('เก็บเป็นไฟล์ไม่สำเร็จ ลองอีกครั้งได้'); }
   }
-  $('backOne').onclick = () => backup([clone(cur)], 'สำรอง ' + cur.name);
+  $('backOne').onclick = () => backup([clone(cur)], cur.name);
   $('backAll').onclick = () => {
     const all = Object.assign({}, projects, { [curId]: cur });
     const ids = Object.keys(all).filter((id) => !SAMPLES[id] || stable(all[id]) !== stable(original(id)));
-    backup(clone(ids.length ? ids.map((id) => all[id]) : [cur]), 'สำรอง Feasibility ทุกโครงการ');
+    backup(clone(ids.length ? ids.map((id) => all[id]) : [cur]), 'Feasibility ทุกโครงการ');
   };
   const told = (title, text) => { $('inTitle').textContent = title; $('inText').textContent = text; $('dIn').showModal(); };
   $('restore').onclick = () => { $('restoreFile').value = ''; $('restoreFile').click(); };
@@ -1248,7 +1297,7 @@
     try {
       if (file.size > FeasBackup.MAX_BYTES) throw new Error('ไฟล์ใหญ่เกิน 5 MB');
       list = FeasBackup.read(await file.text());
-    } catch (e) { told('นำเข้าไม่ได้', e.message); return; }
+    } catch (e) { told('เปิดไฟล์ไม่ได้', e.message); return; }
     commit(); flush();
     // Always added beside what is here, never over it. A project that is already here is left alone.
     const here = Object.assign({}, projects, { [curId]: cur }), from = curId, added = [], names = [];
@@ -1259,7 +1308,7 @@
       if (known.has(key(p))) { same++; return; }
       known.add(key(p));
       const base = p.name;
-      for (let n = 1; used.has(p.name); n++) p.name = base.slice(0, 100) + ' (นำเข้า' + (n > 1 ? ' ' + n : '') + ')';
+      for (let n = 1; used.has(p.name); n++) p.name = base.slice(0, 100) + ' (จากไฟล์' + (n > 1 ? ' ' + n : '') + ')';
       const id = newId();
       projects[id] = p;
       try { open(id); } catch (e) { console.error(e); delete projects[id]; failed++; return; }   // never save what this page cannot show
@@ -1268,8 +1317,8 @@
     open(added[0] || from);
     added.forEach((id) => { dirty[id] = clone(projects[id]); });
     if (added.length) { say('กำลังบันทึก…'); flush(); location.hash = 'summary'; }
-    told(added.length ? 'นำเข้าแล้ว ' + added.length + ' โครงการ' : 'ไม่มีโครงการใหม่ให้นำเข้า',
-      [...names.slice(0, 10).map((n) => '• ' + n), names.length > 10 ? 'และอีก ' + (names.length - 10) + ' โครงการ' : '', same ? 'ข้าม ' + same + ' โครงการ เพราะมีข้อมูลเหมือนกันอยู่แล้ว' : '', failed ? 'เปิดไม่ได้ ' + failed + ' โครงการ จึงไม่ได้นำเข้า' : ''].filter(Boolean).join('\n'));
+    told(added.length ? 'เพิ่มจากไฟล์แล้ว ' + added.length + ' โครงการ' : 'ไม่มีโครงการใหม่ในไฟล์นี้',
+      [...names.slice(0, 10).map((n) => '• ' + n), names.length > 10 ? 'และอีก ' + (names.length - 10) + ' โครงการ' : '', same ? 'ข้าม ' + same + ' โครงการ เพราะมีข้อมูลเหมือนกันอยู่แล้ว' : '', failed ? 'เปิดไม่ได้ ' + failed + ' โครงการ จึงไม่ได้เพิ่ม' : ''].filter(Boolean).join('\n'));
   };
 
   // ---------- saving ----------
