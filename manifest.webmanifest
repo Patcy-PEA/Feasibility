@@ -1,0 +1,16 @@
+{
+  "name": "Feasibility Study โครงการลงทุน",
+  "short_name": "Feasibility",
+  "description": "คำนวณ NPV, FIRR, EIRR และระยะเวลาคืนทุน พร้อม Sensitivity ส่งออก Excel และ PDF ได้",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f9fcff",
+  "theme_color": "#f9fcff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
